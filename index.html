@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=6">
+<link rel="stylesheet" href="upload/phom.css?v=7">
 </head>
 <body>
 
@@ -17,54 +17,21 @@
   <div class="wrap">
     <h1>Bảng điểm Phỏm</h1>
     <div class="meta"><span id="date"></span><span id="count"></span></div>
+    <button class="setup" id="openSetup" type="button" disabled>Người chơi</button>
   </div>
 </header>
 <p class="status" id="status" role="status" hidden></p>
 
-<main class="wrap">
-  <section class="players" aria-label="Tổng điểm">
-    <article class="card" id="p1">
-      <h2><span class="suit" aria-hidden="true">&#9824;&#xFE0E;</span>Thiệm</h2>
-      <img src="upload/thiem-card.jpg" alt="" width="440" height="440">
-      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
-      <ul class="gaps"></ul>
-      <ul class="wins" aria-label="Số lần ù"></ul>
-    </article>
-    <article class="card" id="p2">
-      <h2><span class="suit hearts" aria-hidden="true">&#9829;&#xFE0E;</span>Thái</h2>
-      <img src="upload/thai-card.jpg" alt="" width="440" height="440">
-      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
-      <ul class="gaps"></ul>
-      <ul class="wins" aria-label="Số lần ù"></ul>
-    </article>
-    <article class="card" id="p3">
-      <h2><span class="suit" aria-hidden="true">&#9827;&#xFE0E;</span>Trường</h2>
-      <img src="upload/truong-card.jpg" alt="" width="440" height="440">
-      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
-      <ul class="gaps"></ul>
-      <ul class="wins" aria-label="Số lần ù"></ul>
-    </article>
-  </section>
+<main class="wrap n3 loading" id="main">
+  <section class="players" id="players" aria-label="Tổng điểm"></section>
 
   <section class="sheet" aria-label="Điểm từng ván">
     <form class="entry" id="entry" autocomplete="off" novalidate>
-      <div class="field">
-        <label for="s1">Thiệm</label>
-        <div class="box"><button type="button" data-sign="s1" aria-label="Đổi dấu điểm của Thiệm">±</button><input id="s1" inputmode="decimal" enterkeyhint="next" placeholder="0"></div>
-      </div>
-      <div class="field">
-        <label for="s2">Thái</label>
-        <div class="box"><button type="button" data-sign="s2" aria-label="Đổi dấu điểm của Thái">±</button><input id="s2" inputmode="decimal" enterkeyhint="next" placeholder="0"></div>
-      </div>
-      <div class="field">
-        <label for="s3">Trường</label>
-        <div class="box"><button type="button" data-sign="s3" aria-label="Đổi dấu điểm của Trường">±</button><input id="s3" inputmode="decimal" enterkeyhint="done" placeholder="0"></div>
-      </div>
       <button class="add" id="addScore" disabled>Thêm</button>
     </form>
     <table>
-      <colgroup><col><col><col><col class="col-round"></colgroup>
-      <thead class="sr"><tr><th>Thiệm</th><th>Thái</th><th>Trường</th><th>Ván</th></tr></thead>
+      <colgroup id="cols"></colgroup>
+      <thead class="sr"><tr id="heads"></tr></thead>
       <tbody id="scoreBody"></tbody>
     </table>
     <p class="note" id="note">Đang tải điểm…</p>
@@ -85,6 +52,24 @@
     </div>
   </form>
 </dialog>
+<dialog id="setup" aria-labelledby="setupTitle">
+  <form id="setupForm" autocomplete="off" novalidate>
+    <h2 id="setupTitle">Người chơi</h2>
+    <p>Chọn số người, hoặc tích vào người đang chơi.</p>
+    <div class="counts" id="counts" role="group" aria-label="Số người chơi">
+      <button type="button" data-n="2">2 người</button>
+      <button type="button" data-n="3">3 người</button>
+      <button type="button" data-n="4">4 người</button>
+    </div>
+    <div id="seats"></div>
+    <p class="hint">Chạm vào ảnh để đổi ảnh. Điểm đã ghi vẫn giữ, người nghỉ chỉ tạm ẩn.</p>
+    <p class="err" id="setupErr" role="alert" hidden></p>
+    <div class="actions">
+      <button class="btn plain" id="setupCancel" type="button">Huỷ</button>
+      <button class="btn solid" id="setupSave">Lưu</button>
+    </div>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module">
@@ -98,7 +83,14 @@ const firebaseConfig = {
   messagingSenderId: "17570082681",
   appId: "1:17570082681:web:cb15836d6a56f5ea1249a8"
 };
-const PLAYERS = ["Thiệm", "Thái", "Trường"]; // theo thứ tự v1, v2, v3 trong database
+// Bốn ghế, theo thứ tự v1..v4 trong database. Đây là mặc định khi chưa ai đổi trong mục "Người chơi".
+const DEFAULT_PLAYERS = [
+  { name: "Thiệm", photo: "upload/thiem-card.jpg", active: true },
+  { name: "Thái", photo: "upload/thai-card.jpg", active: true },
+  { name: "Trường", photo: "upload/truong-card.jpg", active: true },
+  { name: "Khách", photo: "upload/khach.svg", active: false }
+];
+const SUITS = ["♠", "♥", "♣", "♦"];
 // Lưu ý: ai xem mã nguồn cũng thấy hai mật khẩu này, chúng chỉ để tránh bấm nhầm.
 const ADD_PASSWORD = "Thai_Pt";
 const DELETE_PASSWORD = "112233445"; // xoá một ván và xoá hết
@@ -106,8 +98,6 @@ const FIREBASE = "https://www.gstatic.com/firebasejs/10.5.0/";
 
 /* ----- TIỆN ÍCH ----- */
 const $ = id => document.getElementById(id);
-const inputs = [$("s1"), $("s2"), $("s3")];
-const cards = [$("p1"), $("p2"), $("p3")];
 const tidy = n => Math.round(n * 100) / 100; // tránh 0.1 + 0.2 = 0.30000000000000004
 const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 
@@ -180,30 +170,195 @@ function parseScore(raw) {
   return /^[+-]?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
 }
 
-document.querySelectorAll("[data-sign]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const input = $(btn.dataset.sign);
+/* ----- GHẾ NGỒI: lá bài và ô nhập của từng người ----- */
+let players = DEFAULT_PLAYERS;
+const activeSeats = () => [0, 1, 2, 3].filter(i => players[i].active);
+
+const cards = SUITS.map((suit, i) => {
+  const card = el("article", "card");
+  const h2 = el("h2");
+  const icon = el("span", i % 2 ? "suit hearts" : "suit", suit + "\uFE0E");
+  icon.setAttribute("aria-hidden", "true");
+  h2.append(icon, el("span", "name"));
+  const img = el("img");
+  img.alt = "";
+  const total = el("div", "total");
+  total.append(el("strong", "", "–"), el("span", "", "\u00A0"));
+  const wins = el("ul", "wins");
+  wins.setAttribute("aria-label", "Số lần ù");
+  card.append(h2, img, total, el("ul", "gaps"), wins);
+  $("players").append(card);
+  return card;
+});
+
+const fields = SUITS.map((_, i) => {
+  const field = el("div", "field");
+  const label = el("label");
+  const box = el("div", "box");
+  const sign = el("button", "", "±");
+  const input = el("input");
+  label.htmlFor = input.id = `s${i + 1}`;
+  input.inputMode = "decimal";
+  input.placeholder = "0";
+  sign.type = "button";
+  // Bàn phím số trên iPhone không có dấu trừ nên cần nút đổi dấu.
+  sign.onclick = () => {
     const v = input.value.trim();
     input.value = /^[-−]/.test(v) ? v.slice(1) : "-" + v.replace(/^\+/, "");
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-  });
-});
-
-inputs.slice(0, 2).forEach((input, i) => {
+  };
   input.addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.isComposing) {
+    const next = activeSeats().find(j => j > i);
+    if (e.key === "Enter" && !e.isComposing && next !== undefined) {
       e.preventDefault();
-      inputs[i + 1].focus();
+      fields[next].input.focus();
     }
   });
+  box.append(sign, input);
+  field.append(label, box);
+  $("addScore").before(field);
+  return { field, label, sign, input };
 });
 
+/* Ghép dữ liệu trong database với mặc định */
+function readPlayers(val) {
+  const list = DEFAULT_PLAYERS.map((base, i) => {
+    const saved = val?.players?.[`p${i + 1}`] || {};
+    return {
+      name: String(saved.name || base.name).slice(0, 14),
+      photo: /^data:image\/jpeg;base64,/.test(saved.photo) ? saved.photo : base.photo,
+      active: typeof saved.active === "boolean" ? saved.active : base.active
+    };
+  });
+  return list.filter(p => p.active).length >= 2 ? list : list.map((p, i) => ({ ...p, active: i < 3 }));
+}
+
+function renderPlayers() {
+  const seats = activeSeats();
+  $("main").className = `wrap n${seats.length}`;
+  players.forEach((p, i) => {
+    cards[i].hidden = fields[i].field.hidden = !p.active;
+    cards[i].querySelector(".name").textContent = p.name;
+    const img = cards[i].querySelector("img");
+    if (img.getAttribute("src") !== p.photo) img.src = p.photo;
+    fields[i].label.textContent = p.name;
+    fields[i].sign.setAttribute("aria-label", `Đổi dấu điểm của ${p.name}`);
+    fields[i].input.enterKeyHint = i === seats.at(-1) ? "done" : "next";
+    if (!p.active) fields[i].input.value = "";
+  });
+  $("cols").replaceChildren(...seats.map(() => el("col")), el("col", "col-round"));
+  $("heads").replaceChildren(...seats.map(i => el("th", "", players[i].name)), el("th", "", "Ván"));
+}
+
+/* Cắt vuông và thu nhỏ ảnh ngay trên máy, còn khoảng 20-40 KB, để lưu thẳng vào database */
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = el("canvas");
+    canvas.width = canvas.height = 400;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 400, 400);
+    // Ảnh dọc thì lấy lệch lên trên một chút vì mặt thường ở nửa trên.
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.3, side, side, 0, 0, 400, 400);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/* Mở bảng "Người chơi". save(danh sách mới) được gọi khi bấm Lưu. */
+function openSetup(save) {
+  const draft = players.map(p => ({ ...p }));
+  const fail = message => { $("setupErr").textContent = message; $("setupErr").hidden = !message; };
+  const sync = () => {
+    const n = draft.filter(p => p.active).length;
+    checks.forEach((c, i) => { c.checked = draft[i].active; });
+    $("counts").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.n) === n));
+  };
+  const checks = [];
+  let loadingPhotos = 0;
+
+  $("seats").replaceChildren(...draft.map((p, i) => {
+    const row = el("div", "seat");
+    const check = el("input");
+    check.type = "checkbox";
+    check.setAttribute("aria-label", `Ghế ${i + 1} đang chơi`);
+    check.onchange = () => { p.active = check.checked; fail(""); sync(); };
+    checks.push(check);
+
+    const pick = el("label", "pick");
+    const img = el("img");
+    img.src = p.photo;
+    img.alt = "";
+    const file = el("input", "sr");
+    file.type = "file";
+    file.accept = "image/*";
+    file.setAttribute("aria-label", `Đổi ảnh ghế ${i + 1}`);
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      fail("");
+      loadingPhotos++;
+      try {
+        img.src = p.photo = await shrinkPhoto(file.files[0]);
+      } catch (err) {
+        console.error(err);
+        fail("Không đọc được ảnh này, thử ảnh JPG hoặc PNG.");
+      }
+      loadingPhotos--;
+      file.value = "";
+    };
+    pick.append(img, el("span", "", "Đổi"), file);
+
+    const name = el("input");
+    name.id = `name${i + 1}`;
+    name.maxLength = 14;
+    name.value = p.name;
+    name.setAttribute("aria-label", `Tên ghế ${i + 1}`);
+    name.oninput = () => { p.name = name.value; fail(""); };
+    row.append(check, pick, name);
+    return row;
+  }));
+
+  // Bấm 2/3/4 người: giữ những ai đang chơi, thêm hoặc bớt từ cuối.
+  $("counts").onclick = e => {
+    const n = Number(e.target.dataset.n);
+    if (!n) return;
+    const count = () => draft.filter(p => p.active).length;
+    while (count() < n) draft.find(p => !p.active).active = true;
+    while (count() > n) draft.findLast(p => p.active).active = false;
+    fail("");
+    sync();
+  };
+  $("setupForm").onsubmit = e => {
+    e.preventDefault();
+    draft.forEach(p => { p.name = p.name.trim(); });
+    const playing = draft.filter(p => p.active);
+    if (loadingPhotos) return fail("Đang xử lý ảnh, đợi một chút rồi bấm Lưu.");
+    if (playing.length < 2) return fail("Cần ít nhất 2 người chơi.");
+    if (draft.some(p => !p.name)) return fail("Chưa nhập đủ tên.");
+    if (new Set(playing.map(p => p.name.toLowerCase())).size < playing.length) return fail("Hai người đang chơi bị trùng tên.");
+    $("setup").close();
+    save(draft);
+  };
+  $("setupCancel").onclick = () => $("setup").close();
+  fail("");
+  sync();
+  $("setup").showModal();
+}
+
 /* ----- LOẠI VÁN ----- */
-/* Ù đền: đúng ba điểm +8, 0, -3; người +8 ù, người -3 phải đền.
+/* scores có 4 phần tử, null là người không chơi ván đó.
+   Ù đền: một người +8, một người -3, còn lại đều 0; người +8 ù, người -3 phải đền.
    Ù: có người +5, +6 hoặc +7, người đó ù. */
 function roundType(scores) {
-  if ([8, 0, -3].every(n => scores.includes(n))) {
+  const sorted = scores.filter(n => n !== null).sort((a, b) => a - b);
+  if (sorted.length > 1 && sorted[0] === -3 && sorted.at(-1) === 8 && sorted.slice(1, -1).every(n => n === 0)) {
     return { name: "Ù đền", className: "u-den", isWinner: n => n === 8, isPayer: n => n === -3 };
   }
   const isWinner = n => [5, 6, 7].includes(n);
@@ -214,28 +369,28 @@ function roundType(scores) {
 let knownKeys = null; // null = chưa tải lần nào
 
 function renderTotals(totals, hasRounds) {
-  const max = Math.max(...totals), min = Math.min(...totals);
-  cards.forEach((card, i) => {
+  const seats = activeSeats();
+  const shown = seats.map(i => totals[i]);
+  const max = Math.max(...shown), min = Math.min(...shown);
+  seats.forEach(i => {
+    const card = cards[i];
     const me = totals[i];
-    const first = max !== min && me === max;
-    const last = max !== min && me === min;
-    card.classList.toggle("first", first);
-    card.classList.toggle("second", max !== min && !first && !last);
-    card.classList.toggle("last", last);
+    const place = shown.filter(n => n > me).length; // 0 = cao nhất
+    const rank = max === min ? "" : me === min ? "last" : ["first", "second", "third"][place];
+    card.className = `card ${rank}`;
 
     const number = card.querySelector(".total strong");
     number.textContent = me < 0 ? `−${-me}` : me;
     number.classList.toggle("long", number.textContent.length > 4);
     card.querySelector(".total span").textContent =
-      !hasRounds ? "Chưa chơi" : first ? "Nhất" : last ? "Bét" : max === min ? "Hoà" : "Nhì";
+      !hasRounds ? "Chưa chơi" : { first: "Nhất", second: "Nhì", third: "Ba", last: "Bét" }[rank] || "Hoà";
 
-    card.querySelector(".gaps").replaceChildren(...PLAYERS.flatMap((name, j) => {
-      if (j === i) return [];
+    card.querySelector(".gaps").replaceChildren(...seats.filter(j => j !== i).map(j => {
       const gap = tidy(me - totals[j]);
       const li = el("li", gap > 0 ? "more" : gap < 0 ? "less" : "");
-      li.append(el("span", "", `${gap > 0 ? "Hơn" : gap < 0 ? "Kém" : "Bằng"} ${name}`));
+      li.append(el("span", "", `${gap > 0 ? "Hơn" : gap < 0 ? "Kém" : "Bằng"} ${players[j].name}`));
       if (gap) li.append(el("b", "", signed(gap)));
-      return [li];
+      return li;
     }));
   });
 }
@@ -259,8 +414,9 @@ function renderWins(rounds) {
 }
 
 function render(val, onDelete) {
+  const seats = activeSeats();
   const rounds = Object.entries(val || {})
-    .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3].map(v => Number(v) || 0) }))
+    .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3, r.v4].map(v => v == null ? null : Number(v) || 0) }))
     .sort((a, b) => b.time - a.time);
 
   const rows = rounds.map((r, i) => {
@@ -268,7 +424,9 @@ function render(val, onDelete) {
     const type = roundType(r.scores);
     const tr = el("tr", type ? type.className : "");
     if (knownKeys && !knownKeys.has(r.key)) tr.classList.add("fresh");
-    r.scores.forEach(n => {
+    seats.forEach(i => {
+      const n = r.scores[i];
+      if (n === null) return tr.append(el("td", "zero", "–"));
       const td = el("td", n > 0 ? "plus" : n < 0 ? "minus" : "zero", signed(n));
       const tag = type?.isWinner(n) ? "Ù" : type?.isPayer(n) ? "Đền" : "";
       if (tag) {
@@ -290,7 +448,7 @@ function render(val, onDelete) {
   $("scoreBody").replaceChildren(...rows);
   knownKeys = new Set(rounds.map(r => r.key));
 
-  renderTotals([0, 1, 2].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
+  renderTotals([0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
   renderWins(rounds);
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
   $("note").textContent = rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.";
@@ -299,7 +457,7 @@ function render(val, onDelete) {
 
 /* ----- KẾT NỐI FIREBASE ----- */
 async function start() {
-  const [{ initializeApp }, { getDatabase, ref, push, onValue, remove }] = await Promise.all([
+  const [{ initializeApp }, { getDatabase, ref, push, set, onValue, remove }] = await Promise.all([
     import(FIREBASE + "firebase-app.js"),
     import(FIREBASE + "firebase-database.js")
   ]);
@@ -307,15 +465,44 @@ async function start() {
   const roundsRef = ref(db, "rounds");
 
   async function deleteRound(round, no) {
-    const detail = PLAYERS.map((name, i) => `${name} ${signed(round.scores[i])}`).join(", ");
+    const detail = players.flatMap((p, i) => round.scores[i] === null ? [] : `${p.name} ${signed(round.scores[i])}`).join(", ");
     if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván", password: DELETE_PASSWORD })) return;
     remove(ref(db, "rounds/" + round.key))
       .then(() => toast(`Đã xoá ván ${no}`))
       .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
   }
 
+  /* Hỏi mật khẩu ghi điểm nếu máy này chưa được nhớ */
+  async function canWrite(ok) {
+    if (getCookie("Thai_Pt") === ADD_PASSWORD) return true;
+    const agreed = await ask({
+      title: "Mật khẩu ghi điểm",
+      text: "Máy này sẽ được nhớ trong 7 ngày.",
+      ok,
+      password: ADD_PASSWORD
+    });
+    if (agreed) setCookie("Thai_Pt", ADD_PASSWORD, 7);
+    return agreed;
+  }
+
+  $("openSetup").addEventListener("click", async () => {
+    if (!await canWrite("Tiếp tục")) return;
+    openSetup(list => {
+      const saved = {};
+      list.forEach((p, i) => {
+        saved[`p${i + 1}`] = { name: p.name, active: p.active };
+        if (p.photo.startsWith("data:")) saved[`p${i + 1}`].photo = p.photo;
+      });
+      set(ref(db, "settings"), { players: saved })
+        .then(() => toast("Đã lưu người chơi"))
+        .catch(err => { console.error(err); toast("Không lưu được người chơi, kiểm tra mạng hoặc Rules của Firebase."); });
+    });
+  });
+
   $("entry").addEventListener("submit", async e => {
     e.preventDefault();
+    const seats = activeSeats();
+    const inputs = seats.map(i => fields[i].input);
     const raw = inputs.map(i => i.value);
     if (raw.every(v => v.trim() === "")) {
       toast("Nhập điểm cho ván này trước đã.");
@@ -324,25 +511,17 @@ async function start() {
     const scores = raw.map(parseScore);
     const bad = scores.indexOf(null);
     if (bad >= 0) {
-      toast(`Điểm của ${PLAYERS[bad]} chưa đúng, ví dụ: 5 hoặc -5.`);
+      toast(`Điểm của ${players[seats[bad]].name} chưa đúng, ví dụ: 5 hoặc -5.`);
       return inputs[bad].focus();
     }
-    if (getCookie("Thai_Pt") !== ADD_PASSWORD) {
-      const ok = await ask({
-        title: "Mật khẩu ghi điểm",
-        text: "Máy này sẽ được nhớ trong 7 ngày.",
-        ok: "Ghi điểm",
-        password: ADD_PASSWORD
-      });
-      if (!ok) return;
-      setCookie("Thai_Pt", ADD_PASSWORD, 7);
-    }
+    if (!await canWrite("Ghi điểm")) return;
 
     // Xoá ô nhập ngay để bấm hai lần không ghi trùng ván; lưu lỗi thì trả lại số.
     inputs.forEach(i => { i.value = ""; });
     document.activeElement?.blur();
-    const [v1, v2, v3] = scores;
-    push(roundsRef, { v1, v2, v3, time: Date.now() })
+    const round = { time: Date.now() };
+    seats.forEach((seat, i) => { round[`v${seat + 1}`] = scores[i]; }); // chỉ ghi người đang chơi
+    push(roundsRef, round)
       .then(() => toast("Đã ghi điểm"))
       .catch(err => {
         console.error(err);
@@ -354,7 +533,7 @@ async function start() {
   $("resetAll").addEventListener("click", async () => {
     const ok = await ask({
       title: `Xoá hết ${knownKeys.size} ván?`,
-      text: "Điểm của cả ba người về 0 và không lấy lại được.",
+      text: "Điểm của mọi người về 0 và không lấy lại được. Tên và ảnh vẫn giữ.",
       ok: "Xoá hết",
       password: DELETE_PASSWORD
     });
@@ -364,9 +543,29 @@ async function start() {
       .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
   });
 
-  onValue(roundsRef, snap => {
-    render(snap.val(), deleteRound);
+  // Chờ có cả danh sách người chơi lẫn điểm rồi mới vẽ, để không nháy tên và ảnh mặc định.
+  let roundsVal, playersReady = false;
+  function redraw() {
+    if (!playersReady) return;
+    renderPlayers();
+    $("openSetup").disabled = false;
+    if (roundsVal === undefined) return;
+    render(roundsVal, deleteRound);
     $("addScore").disabled = false;
+  }
+  onValue(ref(db, "settings"), snap => {
+    players = readPlayers(snap.val());
+    playersReady = true;
+    redraw();
+  }, err => {
+    console.error(err); // không đọc được thì dùng người chơi mặc định
+    playersReady = true;
+    redraw();
+  });
+
+  onValue(roundsRef, snap => {
+    roundsVal = snap.val();
+    redraw();
   }, err => {
     console.error(err);
     $("note").textContent = "Không đọc được điểm.";
