@@ -49,7 +49,7 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
 .n3 { --n: 3; }
 .n4 { --n: 4; }
 .loading .players, .loading .entry { visibility: hidden; }
-.players { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding-block: 32px 14px; }
+.players { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; padding-block: 14px; }
 .card {
   display: flex;
   flex-direction: column;
@@ -58,7 +58,6 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
   border: 1px solid #b98b2b;
   border-radius: 12px;
   box-shadow: 0 3px 0 #a97c20;
-  transition: transform .3s ease;
 }
 .card h2 { display: flex; align-items: center; gap: 5px; margin: 0 2px 5px; font-size: 15px; line-height: 1.4; font-weight: 700; }
 .name, .field label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -69,10 +68,6 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
 .total strong { display: block; font: 400 clamp(25px, 8vw, 46px)/1.1 var(--display); white-space: nowrap; }
 .total strong.long { font-size: clamp(18px, 5.4vw, 36px); }
 .total span { font-size: 13px; font-weight: 600; }
-.card.first { transform: translateY(-18px); }
-.card.second { transform: translateY(-9px); }
-.n4 .card.second { transform: translateY(-12px); }
-.card.third { transform: translateY(-6px); }
 .card.third .total { color: #fff; background: #235a9f; }
 .card.first .total { color: #fff; background: var(--green); }
 .card.second .total { background: #ffb300; }
@@ -209,7 +204,7 @@ dialog .hint { margin-top: 12px; font-size: 14px; color: var(--muted); }
 @media (max-width: 759px) {
   .n2 .gaps li, .n4 .gaps li { flex-direction: row; text-align: left; justify-content: space-between; min-height: 30px; padding: 2px 6px; }
   .n2 .gaps b, .n4 .gaps b { font-size: 16px; }
-  .n4 .players { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 24px; }
+  .n4 .players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .n4 .card { display: grid; grid-template-columns: 2fr 3fr; column-gap: 6px; align-content: start; }
   .n4 .card h2, .n4 .card ul { grid-column: 1 / -1; }
   .n4 .card img { height: 100%; aspect-ratio: auto; max-height: 120px; }
