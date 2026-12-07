@@ -1,300 +1,91 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8" />
+<meta charset="utf-8">
 <title>Bảng điểm Phỏm</title>
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<link rel="stylesheet" href="/upload/styles.css?v=1762324670">
-<style>
-  body { font-family: Arial; padding: 12px; }
-  input { width: 90px; text-align:center; }
-  table { width:100%; border-collapse:collapse; margin-top:16px; font-size:16px; }
-  th, td { border:1px solid #ccc; padding:8px; text-align:center; }
-  th { background: #00ffff; }
-  tbody td { background:#ffe08a; }
-  tfoot td { background:#a4c8ff; font-weight:bold; }
-</style>
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#a81c26">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a81c26'/%3E%3Cpath d='M16 26 6 15a6 6 0 0 1 10-7 6 6 0 0 1 10 7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="upload/phom.css?v=1">
 </head>
-<body class="w-full lg:w-[800px] mx-auto">
+<body>
 
-<div class="flex flex-col justify-between items-center gap-2 py-3">
-    <h2 class="font-bold text-[20px] text-center">Bảng điểm Phỏm</h2>
-    <span id="date" class="font-bold"></span>
-    <!-- <span id="thoi_gian" class="font-bold"></span> -->
-    <script>
-        $(document).ready(function () {
-            function loadTime() {
-                $.get("https://worldtimeapi.org/api/timezone/Asia/Ho_Chi_Minh", function(data) {
-                    let datetime = data.datetime; // VD: 2025-11-05T13:45:32.123Z
+<header class="top">
+  <div class="wrap">
+    <h1>Bảng điểm Phỏm</h1>
+    <div class="meta"><span id="date"></span><span id="count"></span></div>
+  </div>
+</header>
+<p class="status" id="status" role="status" hidden></p>
 
-                    let date = datetime.slice(0,10).split("-").reverse().join("-"); // lấy YYYY-MM-DD
-                    let time = datetime.slice(11, 16); // lấy HH:MM:SS
+<main class="wrap">
+  <section class="players" aria-label="Tổng điểm">
+    <article class="card" id="p1">
+      <h2><span class="suit" aria-hidden="true">&#9824;&#xFE0E;</span>Thiệm</h2>
+      <img src="upload/thiem-card.jpg" alt="" width="440" height="440">
+      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
+      <ul class="gaps"></ul>
+    </article>
+    <article class="card" id="p2">
+      <h2><span class="suit hearts" aria-hidden="true">&#9829;&#xFE0E;</span>Thái</h2>
+      <img src="upload/thai-card.jpg" alt="" width="440" height="440">
+      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
+      <ul class="gaps"></ul>
+    </article>
+    <article class="card" id="p3">
+      <h2><span class="suit" aria-hidden="true">&#9827;&#xFE0E;</span>Trường</h2>
+      <img src="upload/truong-card.jpg" alt="" width="440" height="440">
+      <div class="total"><strong>–</strong><span>&nbsp;</span></div>
+      <ul class="gaps"></ul>
+    </article>
+  </section>
 
-                    $("#date").text(date);
-                    $("#thoi_gian").text(time);
-                });
-            }
+  <section class="sheet" aria-label="Điểm từng ván">
+    <form class="entry" id="entry" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="s1">Thiệm</label>
+        <div class="box"><button type="button" data-sign="s1" aria-label="Đổi dấu điểm của Thiệm">±</button><input id="s1" inputmode="decimal" enterkeyhint="next" placeholder="0"></div>
+      </div>
+      <div class="field">
+        <label for="s2">Thái</label>
+        <div class="box"><button type="button" data-sign="s2" aria-label="Đổi dấu điểm của Thái">±</button><input id="s2" inputmode="decimal" enterkeyhint="next" placeholder="0"></div>
+      </div>
+      <div class="field">
+        <label for="s3">Trường</label>
+        <div class="box"><button type="button" data-sign="s3" aria-label="Đổi dấu điểm của Trường">±</button><input id="s3" inputmode="decimal" enterkeyhint="done" placeholder="0"></div>
+      </div>
+      <button class="add" id="addScore" disabled>Thêm</button>
+    </form>
+    <table>
+      <colgroup><col><col><col><col class="col-round"></colgroup>
+      <thead class="sr"><tr><th>Thiệm</th><th>Thái</th><th>Trường</th><th>Ván</th></tr></thead>
+      <tbody id="scoreBody"></tbody>
+    </table>
+    <p class="note" id="note">Đang tải điểm…</p>
+  </section>
 
-            loadTime();              // chạy khi load page
-            // setInterval(loadTime, 3000); // cập nhật mỗi giây
-        });
-    </script>
-</div>
+  <div class="foot"><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
+</main>
 
-<!-- Tên chỉ 1 lần -->
-<!-- Tên 1: <input id="n1" value="Thiệm">
-Tên 2: <input id="n2" value="Thái">
-Tên 3: <input id="n3" value="Trường">
-<br><br> -->
-
-<!-- Nhập lượt -->
-<div class="w-full  flex gap-2 justify-between h-[50px]" >
-    <input type="number" id="s1" placeholder="Thiệm" class="rounded-lg w-full">
-    <input type="number" id="s2" placeholder="Thái" class="rounded-lg w-full">
-    <input type="number" id="s3" placeholder="Trường" class="rounded-lg w-full">
-    <button id="addScore" class="">
-        <svg class="fill-green-500" width="50px" height="50px" viewBox="0 0 20 20" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-            <!-- Generator: Sketch 52.5 (67469) - http://www.bohemiancoding.com/sketch -->
-            <title>add_circle</title>
-            <desc>Created with Sketch.</desc>
-            <g id="Icons" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-                <g id="Rounded" transform="translate(-102.000000, -1484.000000)">
-                    <g id="Content" transform="translate(100.000000, 1428.000000)">
-                        <g id="-Round-/-Content-/-add_circle" transform="translate(0.000000, 54.000000)">
-                            <g>
-                                <polygon id="Path" points="0 0 24 0 24 24 0 24"></polygon>
-                                <path class="fill-green-500" d="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M16,13 L13,13 L13,16 C13,16.55 12.55,17 12,17 C11.45,17 11,16.55 11,16 L11,13 L8,13 C7.45,13 7,12.55 7,12 C7,11.45 7.45,11 8,11 L11,11 L11,8 C11,7.45 11.45,7 12,7 C12.55,7 13,7.45 13,8 L13,11 L16,11 C16.55,11 17,11.45 17,12 C17,12.55 16.55,13 16,13 Z" id="🔹Icon-Color" fill=""></path>
-                            </g>
-                        </g>
-                    </g>
-                </g>
-            </g>
-        </svg>
-    </button>
-</div>
-<!-- <button class="rounded-full w-[35px] h-[35px] bg-stone-950 text-stone-100">99</button> -->
-
-<table class="w-full">
-  <thead class="w-full">
-    <!-- <tr>
-      <th id="h1">P1</th>
-      <th id="h2">P2</th>
-      <th id="h3">P3</th>
-      <th >Chức năng</th>
-    </tr> -->
-    <tr class="w-full">
-      <th id="bg_Thi" class=" w-[27%]">
-        <div class="w-full flex flex-col justify-center items-center gap-3">
-            <div class="toggleTab w-full">
-                <img src="/upload/thiem.jpg" class="w-full" >
-            </div>
-            <div class="w-full py-1 rounded-md border-[1px] border-yellow-300 bg-stone-950">
-              <span id="total1" class="text-[20px] text-yellow-300">0</span>
-            </div>
-            <div class="w-full flex flex-col items-center justify-center">
-                <div class="flex flex-col items-center  text-[12px]">
-                    <span>Thi - Tha = <span id="ThiTha">0</span></span>
-                </div>
-                <div class="flex flex-col items-center  text-[12px]">
-                    <span>Thi - Tru = <span id="ThiTru">0</span></span>
-                </div>
-            </div>
-        </div>
-        <!-- <div class="information hidden flex flex-col w-full font-bold border-t-[1px] border-stone-950 pt-3">
-            <div class="flex flex-col items-center  text-[12px]">
-                <span>Ù (v) :</span>
-                <span>5</span>
-            </div>
-            <div class="flex flex-col items-center  text-[12px]">
-                <span>Ăn chốt (v) :</span>
-                <span>5</span>
-            </div>
-            <div class="flex flex-col items-center  text-[12px]">
-                <span>Ù đền (v) :</span>
-                <span>5</span>
-            </div>
-            <div class="flex flex-col items-center  text-[12px]">
-                <span>Bị cháy (v) :</span>
-                <span>5</span>
-            </div>
-        </div> -->
-      </th>
-      <th id="bg_Tha" class="w-[27%]">
-        <div class="w-full flex flex-col justify-center items-center gap-3">
-          <div class="toggleTab w-full">
-            <img src="/upload/thai.jpg" class="w-full" >
-          </div>
-          <div class="w-full py-1 rounded-md border-[1px] border-yellow-300 bg-stone-950">
-            <span id="total2" class="text-[20px] text-yellow-300">0</span>
-          </div>
-          <div class="w-full flex flex-col items-center justify-center">
-              <div class="flex flex-col items-center  text-[12px]">
-                  <span>Tha - Thi = <span id="ThaThi">0</span></span>
-              </div>
-              <div class="flex flex-col items-center  text-[12px]">
-                  <span>Tha - Tru = <span id="ThaTru">0</span></span>
-              </div>
-          </div>
-        </div>
-      </th>
-      <th id="bg_Tru" class="w-[27%]">
-        <div class="w-full flex flex-col justify-center items-center gap-3">
-          <div class="toggleTab w-full">
-            <img src="/upload/truong.jpg" class="w-full" >
-          </div>
-          <div class="w-full py-1 rounded-md border-[1px] border-yellow-300 bg-stone-950">
-            <span id="total3" class="text-[20px] text-yellow-300">0</span>
-          </div>
-          <div class="w-full flex flex-col items-center justify-center">
-              <div class="flex flex-col items-center  text-[12px]">
-                  <span>Tru - Thi = <span id="TruThi">0</span></span>
-              </div>
-              <div class="flex flex-col items-center  text-[12px]">
-                  <span>Tru - Tha = <span id="TruTha">0</span></span>
-              </div>
-          </div>
-        </div>
-      </th>
-      <th class="w-[19%]">
-        <div id="toggleTab" class=" flex w-full h-full justify-center items-start">
-            <div id="open_information" class="">
-              <svg class="w-[25px] cursor-pointer" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg"
-                xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 386.257 386.257"
-                style="enable-background:new 0 0 386.257 386.257;" xml:space="preserve">
-                <polygon points="0,96.879 193.129,289.379 386.257,96.879 "></polygon>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-              </svg>
-            </div>
-            <div id="close_information" class="hidden">
-              <svg class="w-[25px] cursor-pointer" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg"
-                xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 386.257 386.257"
-                style="enable-background:new 0 0 386.257 386.257;" xml:space="preserve"
-                transform="matrix(-1,1.2246467991473532e-16,-1.2246467991473532e-16,-1,0,0)">
-                <polygon points="0,96.879 193.129,289.379 386.257,96.879 "></polygon>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-                <g>
-                </g>
-              </svg>
-            </div>
-          </div>
-          <script>
-            $("#toggleTab").click(function () {
-              $(".information").slideToggle(400, "swing"); // trượt mượt
-              $("#close_information, #open_information").toggle(); // đổi icon nếu có
-              // $(this).toggleClass("hidden"); // thêm hoặc bỏ border-b
-            });
-          </script>
-          <script>
-            $(".toggleTab").click(function () {
-              $(".information").slideToggle(400, "swing"); // trượt mượt
-              $("#close_information, #open_information").toggle(); // đổi icon nếu có
-              // $(this).toggleClass("hidden"); // thêm hoặc bỏ border-b
-            });
-          </script>
-      </th>
-    </tr>
-  </thead>
-  <!-- <tbody id="totalRow">
-    <tr style="background:#a4c8ff; font-weight:bold;">
-      <td id="total1" class="bg-purple-300">0</td>
-      <td id="total2" class="bg-purple-300">0</td>
-      <td id="total3" class="bg-purple-300">0</td>
-      <td class="bg-purple-300">Tổng</td>
-    </tr>
-  </tbody> -->
-  <tbody id="scoreBody"></tbody>
-  <!-- <tfoot>
-    <tr>
-      <td id="total1">0</td>
-      <td id="total2">0</td>
-      <td id="total3">0</td>
-      <td >---</td>
-    </tr>
-  </tfoot> -->
-</table>
-
-<div class="flex justify-center items-center mt-5">
-    <button id="resetAll" class="px-4 py-2 rounded bg-red-500 text-yellow-100 font-bold">Reset</button>
-</div>
-
-<style>
-    table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed; /* ✅ make columns equal width */
-}
-
-th, td {
-  width: 25%; /* 4 cột = 25% mỗi cột, nếu 3 cột thì 33% */
-  text-align: center;
-  padding: 10px;
-  font-size: 18px;
-}
-</style>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="dlgForm" novalidate>
+    <h2 id="dlgTitle"></h2>
+    <p id="dlgText"></p>
+    <label id="dlgPwdRow">Mật khẩu<input id="dlgPwd" type="password" autocomplete="off"></label>
+    <p class="err" id="dlgErr" role="alert" hidden>Mật khẩu không đúng, thử lại nhé.</p>
+    <div class="actions">
+      <button class="btn plain" id="dlgCancel" type="button">Huỷ</button>
+      <button class="btn solid" id="dlgOk"></button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
 
 <script type="module">
-/* Firebase v10 (module) */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
-import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-database.js";
-
-/* ----- CONFIG ----- */
+/* ----- CẤU HÌNH ----- */
 const firebaseConfig = {
   apiKey: "AIzaSyAowYnS_unhE_kzRz0UfDKgTOIPDMX7Ov0",
   authDomain: "choi-phom.firebaseapp.com",
@@ -304,263 +95,255 @@ const firebaseConfig = {
   messagingSenderId: "17570082681",
   appId: "1:17570082681:web:cb15836d6a56f5ea1249a8"
 };
+const PLAYERS = ["Thiệm", "Thái", "Trường"]; // theo thứ tự v1, v2, v3 trong database
+// Lưu ý: ai xem mã nguồn cũng thấy hai mật khẩu này, chúng chỉ để tránh bấm nhầm.
+const ADD_PASSWORD = "Thai_Pt";
+const RESET_PASSWORD = "112233445";
+const FIREBASE = "https://www.gstatic.com/firebasejs/10.5.0/";
 
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
-const roundsRef = ref(db, "rounds");
+/* ----- TIỆN ÍCH ----- */
+const $ = id => document.getElementById(id);
+const inputs = [$("s1"), $("s2"), $("s3")];
+const cards = [$("p1"), $("p2"), $("p3")];
+const tidy = n => Math.round(n * 100) / 100; // tránh 0.1 + 0.2 = 0.30000000000000004
+const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 
-/* ----- DOM refs ----- */
-const n1 = document.getElementById("n1");
-const n2 = document.getElementById("n2");
-const n3 = document.getElementById("n3");
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
 
-// const h1 = document.getElementById("h1");
-// const h2 = document.getElementById("h2");
-// const h3 = document.getElementById("h3");
+let toastTimer;
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
+}
 
-const s1 = document.getElementById("s1");
-const s2 = document.getElementById("s2");
-const s3 = document.getElementById("s3");
+function setStatus(message) {
+  $("status").textContent = message;
+  $("status").hidden = !message;
+}
 
-const addBtn = document.getElementById("addScore");
-const resetBtn = document.getElementById("resetAll");
+function showDate() {
+  $("date").textContent = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric"
+  }).format(new Date());
+}
 
-const scoreBody = document.getElementById("scoreBody");
-const total1El = document.getElementById("total1");
-const total2El = document.getElementById("total2");
-const total3El = document.getElementById("total3");
-
-const ThiThaEL = document.getElementById("ThiTha");
-const ThiTruEL = document.getElementById("ThiTru");
-
-const ThaThiEL = document.getElementById("ThaThi");
-const ThaTruEL = document.getElementById("ThaTru");
-
-const TruThiEL = document.getElementById("TruThi");
-const TruThaEL = document.getElementById("TruTha");
-
-const bg_ThiEL = document.getElementById("bg_Thi");
-const bg_ThaEL = document.getElementById("bg_Tha");
-const bg_TruEL = document.getElementById("bg_Tru");
-
-/* update header names when user types */
-// function updateNames() {
-//   h1.textContent = n1.value || "P1";
-//   h2.textContent = n2.value || "P2";
-//   h3.textContent = n3.value || "P3";
-// }
-// n1.addEventListener("input", updateNames);
-// n2.addEventListener("input", updateNames);
-// n3.addEventListener("input", updateNames);
-// updateNames();
-
-/* ----- add a round (one DB node contains all 3 values) ----- */
-// addBtn.addEventListener("click", () => {
-//   const v1 = Number(s1.value);
-//   const v2 = Number(s2.value);
-//   const v3 = Number(s3.value);
-
-//   if (!Number.isFinite(v1) || !Number.isFinite(v2) || !Number.isFinite(v3)) {
-//     return alert("Nhập điểm hợp lệ cho cả 3 người (0, -5, 3...).)");
-//   }
-
-//   push(roundsRef, { v1, v2, v3, time: Date.now() })
-//     .then(() => {
-//       s1.value = s2.value = s3.value = "";
-//     })
-//     .catch(err => {
-//       console.error("Push error:", err);
-//       alert("Không thể lưu, kiểm tra rules / mạng.");
-//     });
-// });
-
-addBtn.addEventListener("click", () => {
-  let cookieVal = getCookie("Thai_Pt");
-
-  // Nếu chưa có cookie
-  if (!cookieVal || cookieVal !== "Thai_Pt") {
-    const pwd = prompt("Nhập mật khẩu để được thêm lượt chơi:");
-    if (pwd !== "Thai_Pt") {
-      return alert("Mật khẩu không đúng! Không thể thêm lượt chơi.");
-    }
-    // Nhập đúng -> set cookie 7 ngày
-    setCookie("Thai_Pt", "Thai_Pt", 7);
-  }
-
-  // Kiểm tra lại cookie (nếu nhập đúng)
-  cookieVal = getCookie("Thai_Pt");
-  if (!cookieVal || cookieVal !== "Thai_Pt") {
-    return alert("Bạn không có quyền thêm lượt chơi!");
-  }
-
-  // Lấy giá trị điểm
-  const v1 = Number(s1.value);
-  const v2 = Number(s2.value);
-  const v3 = Number(s3.value);
-
-  if (!Number.isFinite(v1) || !Number.isFinite(v2) || !Number.isFinite(v3)) {
-    return alert("Nhập điểm hợp lệ cho cả 3 người (0, -5, 3...)");
-  }
-
-  // Thêm lượt chơi vào Firebase
-  push(roundsRef, { v1, v2, v3, time: Date.now() })
-    .then(() => {
-      s1.value = s2.value = s3.value = "";
-    })
-    .catch(err => {
-      console.error("Push error:", err);
-      alert("Không thể lưu, kiểm tra rules / mạng.");
-    });
-});
-
-// Hàm cookie
 function getCookie(name) {
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop().split(';').shift();
-  return null;
+  const found = document.cookie.split("; ").find(c => c.startsWith(name + "="));
+  return found ? found.slice(name.length + 1) : null;
+}
+function setCookie(name, value, days) {
+  document.cookie = `${name}=${value};max-age=${days * 86400};path=/;SameSite=Lax`;
 }
 
-function setCookie(name, value, days = 7) {
-  const d = new Date();
-  d.setTime(d.getTime() + days*24*60*60*1000);
-  document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/`;
-}
-
-
-/* Reset (xoá toàn bộ rounds) */
-// resetBtn.addEventListener("click", () => {
-//   if (!confirm("Xóa toàn bộ lượt chơi?")) return;
-//   remove(roundsRef).catch(err => {
-//     console.error("Remove error:", err);
-//     alert("Không xóa được, kiểm tra quyền.");
-//   });
-// });
-
-resetBtn.addEventListener("click", () => {
-  // Yêu cầu nhập mật khẩu
-  const pwd = prompt("Nhập mật khẩu để xóa toàn bộ lượt chơi:");
-
-  if (pwd !== "112233445") {
-    alert("Mật khẩu không đúng!");
-    return;
-  }
-
-  if (!confirm("Xóa toàn bộ lượt chơi?")) return;
-
-  remove(roundsRef)
-    .catch(err => {
-      console.error("Remove error:", err);
-      alert("Không xóa được, kiểm tra quyền.");
-    });
-});
-
-
-/* ----- render realtime ----- */
-onValue(roundsRef, (snap) => {
-  const val = snap.val();
-  let rowsHtml = "";
-  let total1 = 0, total2 = 0, total3 = 0;
-
-  if (val) {
-    const entries = Object.entries(val).sort((a,b)=> (b[1].time||0) - (a[1].time||0));
-    const totalRounds = entries.length;
-
-    entries.forEach(([key, r],idx) => {
-      const a = Number(r.v1) || 0;
-      const b = Number(r.v2) || 0;
-      const c = Number(r.v3) || 0;
-      const roundNumber = totalRounds - idx;
-
-      rowsHtml += `
-        <tr >
-          <td>${a}</td>
-          <td>${b}</td>
-          <td>${c}</td>
-          <td class="">
-            <button data-key="${key}" data-round="${roundNumber}" class="deleteBtn rounded-full w-[35px] h-[35px] bg-stone-950 text-stone-100">${roundNumber}</button>
-          </td>
-        </tr>
-      `;
-
-      total1 += a;
-      total2 += b;
-      total3 += c;
-    });
-  }
-
-  scoreBody.innerHTML = rowsHtml;
-  total1El.textContent = total1;
-  total2El.textContent = total2;
-  total3El.textContent = total3;
-
-  ThiThaEL.textContent = total1 - total2;
-  ThiTruEL.textContent = total1 - total3;
-
-  ThaThiEL.textContent = total2 - total1;
-  ThaTruEL.textContent = total2 - total3;
-
-  TruThiEL.textContent = total3 - total1;
-  TruThaEL.textContent = total3 - total2;
-
-  const totals = [
-    { score: total1, el: bg_ThiEL },
-    { score: total2, el: bg_ThaEL },
-    { score: total3, el: bg_TruEL }
-  ];
-  const scores = totals.map(t => t.score);
-  const maxScore = Math.max(...scores);
-  const minScore = Math.min(...scores);
-
-  // Xoá hết class cũ
-  totals.forEach(t => t.el.classList.remove("bg-green-500", "bg-yellow-500", "bg-red-500"));
-
-  // Trường hợp tất cả bằng nhau
-  if (maxScore === minScore) {
-    totals.forEach(t => t.el.classList.add("bg-yellow-500"));
-  } else {
-    // Gán màu từng người
-    totals.forEach(t => {
-      if (t.score === maxScore) t.el.classList.add("bg-green-500");     // Nhất
-      else if (t.score === minScore) t.el.classList.add("bg-red-500");  // Bét
-      else t.el.classList.add("bg-yellow-500");                          // Trung gian hoặc hòa
-    });
-  }
-
-});
-
-$(document).ready(function() {
-  let timer;
-
-  $(document).on('mousedown touchstart', '.deleteBtn', function(e) {
-    e.preventDefault(); // tránh click mặc định
-
-    const key = $(this).data('key');
-    const round = $(this).data('round');
-    const button = $(this);
-
-    timer = setTimeout(() => {
-      if (confirm(`Xoá ván thứ ${round}?`)) {
-        remove(ref(db, 'rounds/' + key));
+/* Hộp thoại xác nhận, có thể kèm mật khẩu. Trả về true nếu đồng ý. */
+function ask({ title, text, ok, password }) {
+  $("dlgTitle").textContent = title;
+  $("dlgText").textContent = text;
+  $("dlgOk").textContent = ok;
+  $("dlgPwdRow").hidden = !password;
+  $("dlgPwd").value = "";
+  $("dlgErr").hidden = true;
+  return new Promise(resolve => {
+    let agreed = false;
+    $("dlgForm").onsubmit = e => {
+      e.preventDefault();
+      if (password && $("dlgPwd").value !== password) {
+        $("dlgErr").hidden = false;
+        $("dlgPwd").select();
+        return;
       }
-    }, 1000); // 1 giây chạm giữ
+      agreed = true;
+      $("dlg").close();
+    };
+    $("dlgCancel").onclick = () => $("dlg").close();
+    $("dlg").onclose = () => resolve(agreed);
+    $("dlg").showModal();
+    (password ? $("dlgPwd") : $("dlgCancel")).focus();
   });
+}
 
-  $(document).on('mouseup mouseleave touchend touchmove touchcancel', '.deleteBtn', function() {
-    clearTimeout(timer);
+/* ----- NHẬP ĐIỂM ----- */
+/* Ô trống tính là 0; trả về null nếu không phải số. */
+function parseScore(raw) {
+  const s = raw.trim().replace("−", "-").replace(",", ".");
+  if (s === "") return 0;
+  return /^[+-]?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+}
+
+document.querySelectorAll("[data-sign]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const input = $(btn.dataset.sign);
+    const v = input.value.trim();
+    input.value = /^[-−]/.test(v) ? v.slice(1) : "-" + v.replace(/^\+/, "");
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
   });
 });
 
+inputs.slice(0, 2).forEach((input, i) => {
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      inputs[i + 1].focus();
+    }
+  });
+});
 
-window.deleteRound = (id, round) => {
-  if (!confirm("Xoá điểm ván " + round + " ?")) return;
-  remove(ref(db, "rounds/" + id))
-    .catch(err => alert("Không thể xoá: " + err));
-};
+/* ----- HIỂN THỊ ----- */
+let knownKeys = null; // null = chưa tải lần nào
 
+function renderTotals(totals, hasRounds) {
+  const max = Math.max(...totals), min = Math.min(...totals);
+  cards.forEach((card, i) => {
+    const me = totals[i];
+    const first = max !== min && me === max;
+    const last = max !== min && me === min;
+    card.classList.toggle("first", first);
+    card.classList.toggle("last", last);
 
+    const number = card.querySelector(".total strong");
+    number.textContent = me < 0 ? `−${-me}` : me;
+    number.classList.toggle("long", number.textContent.length > 4);
+    card.querySelector(".total span").textContent =
+      !hasRounds ? "Chưa chơi" : first ? "Nhất" : last ? "Bét" : max === min ? "Hoà" : "Nhì";
 
+    card.querySelector(".gaps").replaceChildren(...PLAYERS.flatMap((name, j) => {
+      if (j === i) return [];
+      const gap = tidy(me - totals[j]);
+      const li = el("li");
+      li.append(el("span", "", `${gap > 0 ? "Hơn" : gap < 0 ? "Kém" : "Bằng"} ${name}`));
+      if (gap) li.append(el("b", "", Math.abs(gap)));
+      return [li];
+    }));
+  });
+}
+
+function render(val, onDelete) {
+  const rounds = Object.entries(val || {})
+    .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3].map(v => Number(v) || 0) }))
+    .sort((a, b) => b.time - a.time);
+
+  const rows = rounds.map((r, i) => {
+    const no = rounds.length - i;
+    const tr = el("tr", knownKeys && !knownKeys.has(r.key) ? "fresh" : "");
+    r.scores.forEach(n => tr.append(el("td", n > 0 ? "plus" : n < 0 ? "minus" : "zero", signed(n))));
+    const btn = el("button", "round", no);
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Xoá ván ${no}`);
+    btn.onclick = () => onDelete(r, no);
+    const td = el("td");
+    td.append(btn);
+    tr.append(td);
+    return tr;
+  });
+  $("scoreBody").replaceChildren(...rows);
+  knownKeys = new Set(rounds.map(r => r.key));
+
+  renderTotals([0, 1, 2].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
+  $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
+  $("note").textContent = rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.";
+  $("resetAll").hidden = !rounds.length;
+}
+
+/* ----- KẾT NỐI FIREBASE ----- */
+async function start() {
+  const [{ initializeApp }, { getDatabase, ref, push, onValue, remove }] = await Promise.all([
+    import(FIREBASE + "firebase-app.js"),
+    import(FIREBASE + "firebase-database.js")
+  ]);
+  const db = getDatabase(initializeApp(firebaseConfig));
+  const roundsRef = ref(db, "rounds");
+
+  async function deleteRound(round, no) {
+    const detail = PLAYERS.map((name, i) => `${name} ${signed(round.scores[i])}`).join(", ");
+    if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván" })) return;
+    remove(ref(db, "rounds/" + round.key))
+      .then(() => toast(`Đã xoá ván ${no}`))
+      .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+  }
+
+  $("entry").addEventListener("submit", async e => {
+    e.preventDefault();
+    const raw = inputs.map(i => i.value);
+    if (raw.every(v => v.trim() === "")) {
+      toast("Nhập điểm cho ván này trước đã.");
+      return inputs[0].focus();
+    }
+    const scores = raw.map(parseScore);
+    const bad = scores.indexOf(null);
+    if (bad >= 0) {
+      toast(`Điểm của ${PLAYERS[bad]} chưa đúng, ví dụ: 5 hoặc -5.`);
+      return inputs[bad].focus();
+    }
+    if (getCookie("Thai_Pt") !== ADD_PASSWORD) {
+      const ok = await ask({
+        title: "Mật khẩu ghi điểm",
+        text: "Máy này sẽ được nhớ trong 7 ngày.",
+        ok: "Ghi điểm",
+        password: ADD_PASSWORD
+      });
+      if (!ok) return;
+      setCookie("Thai_Pt", ADD_PASSWORD, 7);
+    }
+
+    // Xoá ô nhập ngay để bấm hai lần không ghi trùng ván; lưu lỗi thì trả lại số.
+    inputs.forEach(i => { i.value = ""; });
+    document.activeElement?.blur();
+    const [v1, v2, v3] = scores;
+    push(roundsRef, { v1, v2, v3, time: Date.now() })
+      .then(() => toast("Đã ghi điểm"))
+      .catch(err => {
+        console.error(err);
+        if (inputs.every(i => i.value === "")) inputs.forEach((input, i) => { input.value = raw[i]; });
+        toast("Không lưu được, kiểm tra mạng hoặc quyền.");
+      });
+  });
+
+  $("resetAll").addEventListener("click", async () => {
+    const ok = await ask({
+      title: `Xoá hết ${knownKeys.size} ván?`,
+      text: "Điểm của cả ba người về 0 và không lấy lại được.",
+      ok: "Xoá hết",
+      password: RESET_PASSWORD
+    });
+    if (!ok) return;
+    remove(roundsRef)
+      .then(() => toast("Đã xoá, bắt đầu lại từ đầu"))
+      .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+  });
+
+  onValue(roundsRef, snap => {
+    render(snap.val(), deleteRound);
+    $("addScore").disabled = false;
+  }, err => {
+    console.error(err);
+    $("note").textContent = "Không đọc được điểm.";
+    setStatus("Không có quyền đọc dữ liệu Firebase.");
+  });
+
+  // Chỉ báo mất mạng nếu quá 4 giây, vì lúc mới mở trang luôn chưa kết nối.
+  let offlineTimer;
+  onValue(ref(db, ".info/connected"), snap => {
+    clearTimeout(offlineTimer);
+    if (snap.val()) setStatus("");
+    else offlineTimer = setTimeout(() => setStatus("Mất kết nối. Giữ trang mở, điểm sẽ lưu khi có mạng lại."), 4000);
+  });
+}
+
+showDate();
+document.addEventListener("visibilitychange", showDate);
+start().catch(err => {
+  console.error(err);
+  $("note").textContent = "Không tải được điểm.";
+  setStatus("Không kết nối được Firebase. Kiểm tra mạng rồi tải lại trang.");
+});
 </script>
-
 </body>
 </html>
