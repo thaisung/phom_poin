@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=7">
+<link rel="stylesheet" href="upload/phom.css?v=8">
 </head>
 <body>
 
@@ -17,7 +17,11 @@
   <div class="wrap">
     <h1>Bảng điểm Phỏm</h1>
     <div class="meta"><span id="date"></span><span id="count"></span></div>
-    <button class="setup" id="openSetup" type="button" disabled>Người chơi</button>
+    <div class="tools">
+      <button class="setup" id="openSetup" type="button" hidden>Người chơi</button>
+      <button class="setup" id="logout" type="button" hidden>Đăng xuất</button>
+      <button class="setup" id="login" type="button" hidden>Đăng nhập</button>
+    </div>
   </div>
 </header>
 <p class="status" id="status" role="status" hidden></p>
@@ -26,7 +30,7 @@
   <section class="players" id="players" aria-label="Tổng điểm"></section>
 
   <section class="sheet" aria-label="Điểm từng ván">
-    <form class="entry" id="entry" autocomplete="off" novalidate>
+    <form class="entry" id="entry" hidden autocomplete="off" novalidate>
       <button class="add" id="addScore" disabled>Thêm</button>
     </form>
     <table>
@@ -44,8 +48,9 @@
   <form id="dlgForm" novalidate>
     <h2 id="dlgTitle"></h2>
     <p id="dlgText"></p>
-    <label id="dlgPwdRow">Mật khẩu<input id="dlgPwd" type="password" autocomplete="off"></label>
-    <p class="err" id="dlgErr" role="alert" hidden>Mật khẩu không đúng, thử lại nhé.</p>
+    <label id="dlgUserRow">Tài khoản<input id="dlgUser" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label id="dlgPwdRow">Mật khẩu<input id="dlgPwd" type="password" autocomplete="current-password"></label>
+    <p class="err" id="dlgErr" role="alert" hidden></p>
     <div class="actions">
       <button class="btn plain" id="dlgCancel" type="button">Huỷ</button>
       <button class="btn solid" id="dlgOk"></button>
@@ -91,9 +96,10 @@ const DEFAULT_PLAYERS = [
   { name: "Khách", photo: "upload/khach.svg", active: false }
 ];
 const SUITS = ["♠", "♥", "♣", "♦"];
-// Lưu ý: ai xem mã nguồn cũng thấy hai mật khẩu này, chúng chỉ để tránh bấm nhầm.
-const ADD_PASSWORD = "Thai_Pt";
-const DELETE_PASSWORD = "112233445"; // xoá một ván và xoá hết
+// Tài khoản admin: sửa hai dòng này để đổi, các máy đang đăng nhập sẽ phải đăng nhập lại.
+// Lưu ý: ai xem mã nguồn cũng thấy, nên đừng dùng mật khẩu của tài khoản khác.
+const ADMIN_USER = "admin";
+const ADMIN_PASSWORD = "112233445";
 const FIREBASE = "https://www.gstatic.com/firebasejs/10.5.0/";
 
 /* ----- TIỆN ÍCH ----- */
@@ -127,27 +133,23 @@ function showDate() {
   }).format(new Date());
 }
 
-function getCookie(name) {
-  const found = document.cookie.split("; ").find(c => c.startsWith(name + "="));
-  return found ? found.slice(name.length + 1) : null;
-}
-function setCookie(name, value, days) {
-  document.cookie = `${name}=${value};max-age=${days * 86400};path=/;SameSite=Lax`;
-}
-
-/* Hộp thoại xác nhận, có thể kèm mật khẩu. Trả về true nếu đồng ý. */
-function ask({ title, text, ok, password }) {
+/* Hộp thoại xác nhận. need: "" chỉ hỏi lại, "password" cần mật khẩu admin, "login" cần cả tài khoản.
+   Trả về true nếu đồng ý. */
+function ask({ title, text, ok, need = "" }) {
   $("dlgTitle").textContent = title;
   $("dlgText").textContent = text;
   $("dlgOk").textContent = ok;
-  $("dlgPwdRow").hidden = !password;
+  $("dlgUserRow").hidden = need !== "login";
+  $("dlgPwdRow").hidden = !need;
   $("dlgPwd").value = "";
   $("dlgErr").hidden = true;
   return new Promise(resolve => {
     let agreed = false;
     $("dlgForm").onsubmit = e => {
       e.preventDefault();
-      if (password && $("dlgPwd").value !== password) {
+      const userOk = need !== "login" || $("dlgUser").value.trim().toLowerCase() === ADMIN_USER.toLowerCase();
+      if (need && !(userOk && $("dlgPwd").value === ADMIN_PASSWORD)) {
+        $("dlgErr").textContent = need === "login" ? "Tài khoản hoặc mật khẩu không đúng." : "Mật khẩu không đúng, thử lại nhé.";
         $("dlgErr").hidden = false;
         $("dlgPwd").select();
         return;
@@ -158,7 +160,7 @@ function ask({ title, text, ok, password }) {
     $("dlgCancel").onclick = () => $("dlg").close();
     $("dlg").onclose = () => resolve(agreed);
     $("dlg").showModal();
-    (password ? $("dlgPwd") : $("dlgCancel")).focus();
+    $(need === "login" ? "dlgUser" : need ? "dlgPwd" : "dlgCancel").focus();
   });
 }
 
@@ -366,6 +368,9 @@ function roundType(scores) {
 }
 
 /* ----- HIỂN THỊ ----- */
+const LOGIN_KEY = "phom-admin";
+const LOGIN_VALUE = `${ADMIN_USER}:${ADMIN_PASSWORD}`;
+let isAdmin = localStorage.getItem(LOGIN_KEY) === LOGIN_VALUE;
 let knownKeys = null; // null = chưa tải lần nào
 
 function renderTotals(totals, hasRounds) {
@@ -435,11 +440,13 @@ function render(val, onDelete) {
       }
       tr.append(td);
     });
-    const btn = el("button", "round", no);
-    btn.type = "button";
+    const btn = el(isAdmin ? "button" : "span", "round", no);
     if (type) btn.append(el("span", "", type.name));
-    btn.setAttribute("aria-label", `Xoá ván ${no}${type ? `, ${type.name}` : ""}`);
-    btn.onclick = () => onDelete(r, no);
+    if (isAdmin) {
+      btn.type = "button";
+      btn.setAttribute("aria-label", `Xoá ván ${no}${type ? `, ${type.name}` : ""}`);
+      btn.onclick = () => onDelete(r, no);
+    }
     const td = el("td");
     td.append(btn);
     tr.append(td);
@@ -451,8 +458,11 @@ function render(val, onDelete) {
   renderTotals([0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
   renderWins(rounds);
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
-  $("note").textContent = rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.";
-  $("resetAll").hidden = !rounds.length;
+  $("note").textContent = isAdmin
+    ? (rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.")
+    : (rounds.length ? "" : "Chưa có ván nào.");
+  $("note").hidden = !$("note").textContent;
+  $("resetAll").hidden = !isAdmin || !rounds.length;
 }
 
 /* ----- KẾT NỐI FIREBASE ----- */
@@ -466,27 +476,30 @@ async function start() {
 
   async function deleteRound(round, no) {
     const detail = players.flatMap((p, i) => round.scores[i] === null ? [] : `${p.name} ${signed(round.scores[i])}`).join(", ");
-    if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván", password: DELETE_PASSWORD })) return;
+    if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván", need: "password" })) return;
     remove(ref(db, "rounds/" + round.key))
       .then(() => toast(`Đã xoá ván ${no}`))
       .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
   }
 
-  /* Hỏi mật khẩu ghi điểm nếu máy này chưa được nhớ */
-  async function canWrite(ok) {
-    if (getCookie("Thai_Pt") === ADD_PASSWORD) return true;
-    const agreed = await ask({
-      title: "Mật khẩu ghi điểm",
-      text: "Máy này sẽ được nhớ trong 7 ngày.",
-      ok,
-      password: ADD_PASSWORD
-    });
-    if (agreed) setCookie("Thai_Pt", ADD_PASSWORD, 7);
-    return agreed;
+  function setAdmin(value) {
+    isAdmin = value;
+    if (value) localStorage.setItem(LOGIN_KEY, LOGIN_VALUE);
+    else localStorage.removeItem(LOGIN_KEY);
+    redraw();
   }
+  $("login").addEventListener("click", async () => {
+    const ok = await ask({
+      title: "Đăng nhập admin",
+      text: "Xem bảng điểm thì không cần đăng nhập.",
+      ok: "Đăng nhập",
+      need: "login"
+    });
+    if (ok) setAdmin(true);
+  });
+  $("logout").addEventListener("click", () => setAdmin(false));
 
-  $("openSetup").addEventListener("click", async () => {
-    if (!await canWrite("Tiếp tục")) return;
+  $("openSetup").addEventListener("click", () => {
     openSetup(list => {
       const saved = {};
       list.forEach((p, i) => {
@@ -499,7 +512,7 @@ async function start() {
     });
   });
 
-  $("entry").addEventListener("submit", async e => {
+  $("entry").addEventListener("submit", e => {
     e.preventDefault();
     const seats = activeSeats();
     const inputs = seats.map(i => fields[i].input);
@@ -514,7 +527,6 @@ async function start() {
       toast(`Điểm của ${players[seats[bad]].name} chưa đúng, ví dụ: 5 hoặc -5.`);
       return inputs[bad].focus();
     }
-    if (!await canWrite("Ghi điểm")) return;
 
     // Xoá ô nhập ngay để bấm hai lần không ghi trùng ván; lưu lỗi thì trả lại số.
     inputs.forEach(i => { i.value = ""; });
@@ -535,7 +547,7 @@ async function start() {
       title: `Xoá hết ${knownKeys.size} ván?`,
       text: "Điểm của mọi người về 0 và không lấy lại được. Tên và ảnh vẫn giữ.",
       ok: "Xoá hết",
-      password: DELETE_PASSWORD
+      need: "password"
     });
     if (!ok) return;
     remove(roundsRef)
@@ -548,7 +560,8 @@ async function start() {
   function redraw() {
     if (!playersReady) return;
     renderPlayers();
-    $("openSetup").disabled = false;
+    $("openSetup").hidden = $("logout").hidden = $("entry").hidden = !isAdmin;
+    $("login").hidden = isAdmin;
     if (roundsVal === undefined) return;
     render(roundsVal, deleteRound);
     $("addScore").disabled = false;
