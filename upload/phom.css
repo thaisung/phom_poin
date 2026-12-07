@@ -98,6 +98,14 @@ td { height: 50px; padding: 2px 4px; border-top: 1px solid var(--line); text-ali
 .minus { color: var(--red); }
 .zero { color: var(--muted); font-weight: 400; }
 .round { min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: #f3e7cf; font-size: 15px; font-weight: 700; }
+.round span { display: block; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.u td { background: #fff0bd; }
+.u-den td { background: #ffd9c7; }
+.u .round, .u-den .round { width: 56px; height: 46px; padding: 0; border-radius: 10px; line-height: 1.2; }
+.u .round { background: #ffb300; }
+.u-den .round { color: #fff; background: var(--red); }
+.u .round:hover { background: var(--red); }
+.u-den .round:hover { background: var(--red-deep); }
 .round:hover { color: #fff; background: var(--red); }
 .fresh td { animation: fresh 1.6s ease-out; }
 @keyframes fresh { from { background: var(--gold); } }

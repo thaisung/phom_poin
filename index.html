@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=4">
+<link rel="stylesheet" href="upload/phom.css?v=5">
 </head>
 <body>
 
@@ -98,7 +98,7 @@ const firebaseConfig = {
 const PLAYERS = ["Thiệm", "Thái", "Trường"]; // theo thứ tự v1, v2, v3 trong database
 // Lưu ý: ai xem mã nguồn cũng thấy hai mật khẩu này, chúng chỉ để tránh bấm nhầm.
 const ADD_PASSWORD = "Thai_Pt";
-const RESET_PASSWORD = "112233445";
+const DELETE_PASSWORD = "112233445"; // xoá một ván và xoá hết
 const FIREBASE = "https://www.gstatic.com/firebasejs/10.5.0/";
 
 /* ----- TIỆN ÍCH ----- */
@@ -196,6 +196,14 @@ inputs.slice(0, 2).forEach((input, i) => {
   });
 });
 
+/* ----- LOẠI VÁN ----- */
+/* Ù đền: đúng ba điểm +8, 0, -3 (ai cũng được). Ù: có người +5, +6 hoặc +7. */
+function roundType(scores) {
+  if ([8, 0, -3].every(n => scores.includes(n))) return { name: "Ù đền", className: "u-den" };
+  if (scores.some(n => [5, 6, 7].includes(n))) return { name: "Ù", className: "u" };
+  return null;
+}
+
 /* ----- HIỂN THỊ ----- */
 let knownKeys = null; // null = chưa tải lần nào
 
@@ -233,11 +241,14 @@ function render(val, onDelete) {
 
   const rows = rounds.map((r, i) => {
     const no = rounds.length - i;
-    const tr = el("tr", knownKeys && !knownKeys.has(r.key) ? "fresh" : "");
+    const type = roundType(r.scores);
+    const tr = el("tr", type ? type.className : "");
+    if (knownKeys && !knownKeys.has(r.key)) tr.classList.add("fresh");
     r.scores.forEach(n => tr.append(el("td", n > 0 ? "plus" : n < 0 ? "minus" : "zero", signed(n))));
     const btn = el("button", "round", no);
     btn.type = "button";
-    btn.setAttribute("aria-label", `Xoá ván ${no}`);
+    if (type) btn.append(el("span", "", type.name));
+    btn.setAttribute("aria-label", `Xoá ván ${no}${type ? `, ${type.name}` : ""}`);
     btn.onclick = () => onDelete(r, no);
     const td = el("td");
     td.append(btn);
@@ -264,7 +275,7 @@ async function start() {
 
   async function deleteRound(round, no) {
     const detail = PLAYERS.map((name, i) => `${name} ${signed(round.scores[i])}`).join(", ");
-    if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván" })) return;
+    if (!await ask({ title: `Xoá ván ${no}?`, text: detail, ok: "Xoá ván", password: DELETE_PASSWORD })) return;
     remove(ref(db, "rounds/" + round.key))
       .then(() => toast(`Đã xoá ván ${no}`))
       .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
@@ -312,7 +323,7 @@ async function start() {
       title: `Xoá hết ${knownKeys.size} ván?`,
       text: "Điểm của cả ba người về 0 và không lấy lại được.",
       ok: "Xoá hết",
-      password: RESET_PASSWORD
+      password: DELETE_PASSWORD
     });
     if (!ok) return;
     remove(roundsRef)
