@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=1">
+<link rel="stylesheet" href="upload/phom.css?v=4">
 </head>
 <body>
 
@@ -206,6 +206,7 @@ function renderTotals(totals, hasRounds) {
     const first = max !== min && me === max;
     const last = max !== min && me === min;
     card.classList.toggle("first", first);
+    card.classList.toggle("second", max !== min && !first && !last);
     card.classList.toggle("last", last);
 
     const number = card.querySelector(".total strong");
@@ -217,9 +218,9 @@ function renderTotals(totals, hasRounds) {
     card.querySelector(".gaps").replaceChildren(...PLAYERS.flatMap((name, j) => {
       if (j === i) return [];
       const gap = tidy(me - totals[j]);
-      const li = el("li");
+      const li = el("li", gap > 0 ? "more" : gap < 0 ? "less" : "");
       li.append(el("span", "", `${gap > 0 ? "Hơn" : gap < 0 ? "Kém" : "Bằng"} ${name}`));
-      if (gap) li.append(el("b", "", Math.abs(gap)));
+      if (gap) li.append(el("b", "", signed(gap)));
       return [li];
     }));
   });
