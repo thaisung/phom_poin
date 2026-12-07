@@ -75,6 +75,12 @@ h1 { margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--display); }
 .gaps .more b::before { content: "▲"; }
 .gaps .less b::before { content: "▼"; }
 
+.wins { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.wins li { display: flex; justify-content: space-between; padding: 1px 5px; }
+.wins li:first-child { align-items: center; margin-bottom: 3px; padding-block: 3px; border-radius: 6px; background: #ffd769; font-weight: 700; }
+.wins li:first-child b { font-size: 18px; line-height: 1.2; }
+.wins .pays { color: #96121c; font-weight: 600; }
+
 /* Tờ giấy ghi điểm */
 .sheet { padding: 12px 8px 14px; background: var(--paper); border: 1px solid #b98b2b; border-radius: 12px; }
 .entry { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 64px; align-items: end; padding-bottom: 12px; }
@@ -99,12 +105,16 @@ td { height: 50px; padding: 2px 4px; border-top: 1px solid var(--line); text-ali
 .zero { color: var(--muted); font-weight: 400; }
 .round { min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: #f3e7cf; font-size: 15px; font-weight: 700; }
 .round span { display: block; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+td span { display: block; font-size: 13px; line-height: 1.1; font-weight: 700; }
+td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .u td { background: #fff0bd; }
 .u-den td { background: #ffd9c7; }
+.u .winner, .u-den .winner { color: var(--ink); background: #ffb300; }
+.u-den .payer { color: #fff; background: var(--red); }
 .u .round, .u-den .round { width: 56px; height: 46px; padding: 0; border-radius: 10px; line-height: 1.2; }
-.u .round { background: #ffb300; }
+.u .round { background: #ffd769; }
 .u-den .round { color: #fff; background: var(--red); }
-.u .round:hover { background: var(--red); }
+.u .round:hover { color: #fff; background: var(--red); }
 .u-den .round:hover { background: var(--red-deep); }
 .round:hover { color: #fff; background: var(--red); }
 .fresh td { animation: fresh 1.6s ease-out; }
@@ -151,7 +161,8 @@ dialog .err { color: var(--red); font-weight: 600; font-size: 14px; }
   .players { gap: 16px; }
   .card { padding: 10px; }
   .card h2 { font-size: 18px; }
-  .gaps { font-size: 15px; }
+  .gaps, .wins { font-size: 15px; }
+  .wins li { padding-inline: 10px; }
   .gaps li { flex-direction: row; justify-content: space-between; min-height: 38px; padding-inline: 10px; }
   .box button { flex-basis: 46px; }
 }

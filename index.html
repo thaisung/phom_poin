@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=5">
+<link rel="stylesheet" href="upload/phom.css?v=6">
 </head>
 <body>
 
@@ -28,18 +28,21 @@
       <img src="upload/thiem-card.jpg" alt="" width="440" height="440">
       <div class="total"><strong>–</strong><span>&nbsp;</span></div>
       <ul class="gaps"></ul>
+      <ul class="wins" aria-label="Số lần ù"></ul>
     </article>
     <article class="card" id="p2">
       <h2><span class="suit hearts" aria-hidden="true">&#9829;&#xFE0E;</span>Thái</h2>
       <img src="upload/thai-card.jpg" alt="" width="440" height="440">
       <div class="total"><strong>–</strong><span>&nbsp;</span></div>
       <ul class="gaps"></ul>
+      <ul class="wins" aria-label="Số lần ù"></ul>
     </article>
     <article class="card" id="p3">
       <h2><span class="suit" aria-hidden="true">&#9827;&#xFE0E;</span>Trường</h2>
       <img src="upload/truong-card.jpg" alt="" width="440" height="440">
       <div class="total"><strong>–</strong><span>&nbsp;</span></div>
       <ul class="gaps"></ul>
+      <ul class="wins" aria-label="Số lần ù"></ul>
     </article>
   </section>
 
@@ -197,11 +200,14 @@ inputs.slice(0, 2).forEach((input, i) => {
 });
 
 /* ----- LOẠI VÁN ----- */
-/* Ù đền: đúng ba điểm +8, 0, -3 (ai cũng được). Ù: có người +5, +6 hoặc +7. */
+/* Ù đền: đúng ba điểm +8, 0, -3; người +8 ù, người -3 phải đền.
+   Ù: có người +5, +6 hoặc +7, người đó ù. */
 function roundType(scores) {
-  if ([8, 0, -3].every(n => scores.includes(n))) return { name: "Ù đền", className: "u-den" };
-  if (scores.some(n => [5, 6, 7].includes(n))) return { name: "Ù", className: "u" };
-  return null;
+  if ([8, 0, -3].every(n => scores.includes(n))) {
+    return { name: "Ù đền", className: "u-den", isWinner: n => n === 8, isPayer: n => n === -3 };
+  }
+  const isWinner = n => [5, 6, 7].includes(n);
+  return scores.some(isWinner) ? { name: "Ù", className: "u", isWinner, isPayer: () => false } : null;
 }
 
 /* ----- HIỂN THỊ ----- */
@@ -234,6 +240,24 @@ function renderTotals(totals, hasRounds) {
   });
 }
 
+/* Tổng hợp số lần ù và đền của từng người, hiện trên lá bài */
+function renderWins(rounds) {
+  cards.forEach((card, i) => {
+    let normal = 0, paid = 0, pays = 0;
+    rounds.forEach(({ scores }) => {
+      const type = roundType(scores);
+      if (type?.isPayer(scores[i])) pays++;
+      if (type?.isWinner(scores[i])) type.className === "u-den" ? paid++ : normal++;
+    });
+    const rows = [["Tổng ù", normal + paid], ["Ù thường", normal], ["Ù đền", paid], ["Phải đền", pays]];
+    card.querySelector(".wins").replaceChildren(...rows.map(([label, n]) => {
+      const li = el("li", label === "Phải đền" && n ? "pays" : "");
+      li.append(el("span", "", label), el("b", "", n));
+      return li;
+    }));
+  });
+}
+
 function render(val, onDelete) {
   const rounds = Object.entries(val || {})
     .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3].map(v => Number(v) || 0) }))
@@ -244,7 +268,15 @@ function render(val, onDelete) {
     const type = roundType(r.scores);
     const tr = el("tr", type ? type.className : "");
     if (knownKeys && !knownKeys.has(r.key)) tr.classList.add("fresh");
-    r.scores.forEach(n => tr.append(el("td", n > 0 ? "plus" : n < 0 ? "minus" : "zero", signed(n))));
+    r.scores.forEach(n => {
+      const td = el("td", n > 0 ? "plus" : n < 0 ? "minus" : "zero", signed(n));
+      const tag = type?.isWinner(n) ? "Ù" : type?.isPayer(n) ? "Đền" : "";
+      if (tag) {
+        td.classList.add(tag === "Ù" ? "winner" : "payer");
+        td.append(el("span", "", tag));
+      }
+      tr.append(td);
+    });
     const btn = el("button", "round", no);
     btn.type = "button";
     if (type) btn.append(el("span", "", type.name));
@@ -259,6 +291,7 @@ function render(val, onDelete) {
   knownKeys = new Set(rounds.map(r => r.key));
 
   renderTotals([0, 1, 2].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
+  renderWins(rounds);
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
   $("note").textContent = rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.";
   $("resetAll").hidden = !rounds.length;
