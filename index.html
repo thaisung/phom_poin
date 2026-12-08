@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=10">
+<link rel="stylesheet" href="upload/phom.css?v=12">
 </head>
 <body>
 
@@ -132,7 +132,6 @@ const VN = { timeZone: "Asia/Ho_Chi_Minh" };
 const clockFormat = new Intl.DateTimeFormat("vi-VN", { ...VN, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayFormat = new Intl.DateTimeFormat("vi-VN", { ...VN, weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 const clock = time => time ? clockFormat.format(time) : "";
-const day = time => time ? dayFormat.format(time) : "Không rõ ngày";
 
 function showDate() {
   $("date").textContent = new Intl.DateTimeFormat("vi-VN", {
@@ -431,7 +430,7 @@ function render(val, onDelete) {
     .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3, r.v4].map(v => v == null ? null : Number(v) || 0) }))
     .sort((a, b) => b.time - a.time);
 
-  const rows = rounds.flatMap((r, i) => {
+  const rows = rounds.map((r, i) => {
     const no = rounds.length - i;
     const type = roundType(r.scores);
     const tr = el("tr", type ? type.className : "");
@@ -458,14 +457,7 @@ function render(val, onDelete) {
     td.append(btn);
     if (r.time) td.append(el("span", "time", clock(r.time)));
     tr.append(td);
-
-    // Sang ngày khác thì chèn một dòng ghi ngày
-    if (i > 0 && day(rounds[i - 1].time) === day(r.time)) return [tr];
-    const dayRow = el("tr", "day");
-    const dayCell = el("td", "", day(r.time));
-    dayCell.colSpan = seats.length + 1;
-    dayRow.append(dayCell);
-    return [dayRow, tr];
+    return tr;
   });
   $("scoreBody").replaceChildren(...rows);
   knownKeys = new Set(rounds.map(r => r.key));
@@ -491,7 +483,7 @@ async function start() {
 
   async function deleteRound(round, no) {
     const detail = players.flatMap((p, i) => round.scores[i] === null ? [] : `${p.name} ${signed(round.scores[i])}`).join(", ");
-    if (!await ask({ title: `Xoá ván ${no}?`, text: round.time ? `${detail}. Nhập lúc ${clock(round.time)}, ${day(round.time)}.` : detail, ok: "Xoá ván", need: "password" })) return;
+    if (!await ask({ title: `Xoá ván ${no}?`, text: round.time ? `${detail}. Nhập lúc ${clock(round.time)}, ${dayFormat.format(round.time)}.` : detail, ok: "Xoá ván", need: "password" })) return;
     remove(ref(db, "rounds/" + round.key))
       .then(() => toast(`Đã xoá ván ${no}`))
       .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });

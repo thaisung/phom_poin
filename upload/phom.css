@@ -111,19 +111,16 @@ td { height: 50px; padding: 4px; border-top: 1px solid var(--line); text-align: 
 .plus { color: var(--green); }
 .minus { color: var(--red); }
 .zero { color: var(--muted); font-weight: 400; }
-.round { min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: #f3e7cf; font-size: 15px; font-weight: 700; }
+.round { width: 56px; height: 46px; padding: 0; border: 0; border-radius: 10px; line-height: 1.2; background: #f3e7cf; font-size: 15px; font-weight: 700; }
 span.round { display: inline-grid; place-content: center; text-align: center; line-height: 1.2; pointer-events: none; }
 .round span { display: block; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 td span { display: block; font-size: 13px; line-height: 1.1; font-weight: 700; }
 td .time { margin-top: 3px; line-height: 1.2; font-weight: 600; color: #5c413b; }
-.day td { height: 34px; padding-inline: 8px; text-align: left; font-size: 14px; color: var(--ink); background: #f1e9da; }
-.day td::first-letter { text-transform: uppercase; }
 td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .u td { background: #fff0bd; }
 .u-den td { background: #ffd9c7; }
 .u .winner, .u-den .winner { color: var(--ink); background: #ffb300; }
 .u-den .payer { color: #fff; background: var(--red); }
-.u .round, .u-den .round { width: 56px; height: 46px; padding: 0; border-radius: 10px; line-height: 1.2; }
 .u .round { background: #ffd769; }
 .u-den .round { color: #fff; background: var(--red); }
 .u .round:hover { color: #fff; background: var(--red); }
