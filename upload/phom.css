@@ -107,7 +107,7 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
 
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .col-round { width: 64px; }
-td { height: 50px; padding: 2px 4px; border-top: 1px solid var(--line); text-align: center; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+td { height: 50px; padding: 4px; border-top: 1px solid var(--line); text-align: center; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .plus { color: var(--green); }
 .minus { color: var(--red); }
 .zero { color: var(--muted); font-weight: 400; }
@@ -115,6 +115,9 @@ td { height: 50px; padding: 2px 4px; border-top: 1px solid var(--line); text-ali
 span.round { display: inline-grid; place-content: center; text-align: center; line-height: 1.2; pointer-events: none; }
 .round span { display: block; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 td span { display: block; font-size: 13px; line-height: 1.1; font-weight: 700; }
+td .time { margin-top: 3px; line-height: 1.2; font-weight: 600; color: #5c413b; }
+.day td { height: 34px; padding-inline: 8px; text-align: left; font-size: 14px; color: var(--ink); background: #f1e9da; }
+.day td::first-letter { text-transform: uppercase; }
 td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .u td { background: #fff0bd; }
 .u-den td { background: #ffd9c7; }
