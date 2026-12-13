@@ -63,11 +63,7 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
 .name, .field label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suit { font: 20px/1 "Segoe UI Symbol", "Noto Sans Symbols 2", serif; }
 .suit.hearts { color: var(--red); }
-.photo { position: relative; display: block; border-radius: 6px; overflow: hidden; cursor: pointer; }
-.photo span { position: absolute; inset: auto 0 0; padding: 3px 0; text-align: center; font-size: 13px; line-height: 1.3; font-weight: 600; color: #fff; background: rgb(43 21 18 / .72); }
-.photo:hover span { background: var(--green); }
-.photo:focus-within { outline: 3px solid #1c50b8; }
-.photo input { padding: 0; margin: 0; border: 0; }
+.photo { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: none; -webkit-touch-callout: none; user-select: none; }
 .card img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
 .total { margin-top: 6px; padding: 5px 2px 7px; text-align: center; border-radius: 6px; background: #f1e4c8; }
 .total strong { display: block; font: 400 clamp(25px, 8vw, 46px)/1.1 var(--display); white-space: nowrap; }

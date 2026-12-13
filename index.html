@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=13">
+<link rel="stylesheet" href="upload/phom.css?v=14">
 </head>
 <body>
 
@@ -227,22 +227,35 @@ const cards = SUITS.map((suit, i) => {
   h2.append(icon, el("span", "name"));
   const img = el("img");
   img.alt = "";
-  // Chạm vào ảnh để đổi, ai cũng dùng được, không cần đăng nhập.
-  const photo = el("label", "photo");
-  const file = el("input", "sr");
+  // Bấm 2 lần vào ảnh để đổi, ai cũng dùng được, không cần đăng nhập.
+  const photo = el("button", "photo");
+  photo.type = "button";
+  photo.title = "Bấm 2 lần để đổi ảnh";
+  const file = el("input");
   file.type = "file";
+  file.hidden = true;
   file.accept = "image/*";
   file.onchange = () => {
     const chosen = file.files[0];
     file.value = "";
     if (chosen) changePhoto(i, chosen);
   };
-  photo.append(img, el("span", "", "Đổi ảnh"), file);
+  // Tự đếm 2 lần bấm vì sự kiện dblclick không chắc có trên điện thoại. detail = 0 là bấm bằng bàn phím.
+  let lastTap = -Infinity;
+  photo.onclick = e => {
+    if (e.detail !== 0 && e.timeStamp - lastTap > 450) {
+      lastTap = e.timeStamp;
+      return;
+    }
+    lastTap = -Infinity;
+    file.click();
+  };
+  photo.append(img);
   const total = el("div", "total");
   total.append(el("strong", "", "–"), el("span", "", "\u00A0"));
   const wins = el("ul", "wins");
   wins.setAttribute("aria-label", "Số lần ù");
-  card.append(h2, photo, total, el("ul", "gaps"), wins);
+  card.append(h2, photo, file, total, el("ul", "gaps"), wins);
   $("players").append(card);
   return card;
 });
@@ -296,7 +309,7 @@ function renderPlayers() {
   players.forEach((p, i) => {
     cards[i].hidden = fields[i].field.hidden = !p.active;
     cards[i].querySelector(".name").textContent = p.name;
-    cards[i].querySelector(".photo input").setAttribute("aria-label", `Đổi ảnh của ${p.name}`);
+    cards[i].querySelector(".photo").setAttribute("aria-label", `Đổi ảnh của ${p.name}`);
     const img = cards[i].querySelector("img");
     if (img.getAttribute("src") !== p.photo) img.src = p.photo;
     fields[i].label.textContent = p.name;
@@ -620,8 +633,8 @@ async function start() {
       const snap = await get(query(ref(db, "photoLog"), limitToLast(50)));
       const items = Object.values(snap.val() || {}).sort((a, b) => b.time - a.time);
       $("logNote").textContent = items.length
-        ? "50 lần gần nhất. Mỗi trình duyệt có một mã riêng để phân biệt các máy."
-        : "Chưa có ai đổi ảnh.";
+        ? "Bấm 2 lần vào ảnh đại diện để đổi ảnh. Dưới đây là 50 lần gần nhất, mỗi trình duyệt có một mã riêng để phân biệt các máy."
+        : "Chưa có ai đổi ảnh. Bấm 2 lần vào ảnh đại diện để đổi.";
       $("logList").replaceChildren(...items.map(item => {
         const li = el("li");
         const img = el("img");
