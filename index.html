@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=12">
+<link rel="stylesheet" href="upload/phom.css?v=13">
 </head>
 <body>
 
@@ -41,12 +41,13 @@
     <p class="note" id="note">Đang tải điểm…</p>
   </section>
 
-  <div class="foot"><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
+  <div class="foot"><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form id="dlgForm" novalidate>
     <h2 id="dlgTitle"></h2>
+    <img id="dlgPhoto" alt="Ảnh mới" width="160" height="160" hidden>
     <p id="dlgText"></p>
     <label id="dlgUserRow">Tài khoản<input id="dlgUser" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
     <label id="dlgPwdRow">Mật khẩu<input id="dlgPwd" type="password" autocomplete="current-password"></label>
@@ -74,6 +75,12 @@
       <button class="btn solid" id="setupSave">Lưu</button>
     </div>
   </form>
+</dialog>
+<dialog id="log" aria-labelledby="logTitle">
+  <h2 id="logTitle">Lịch sử đổi ảnh</h2>
+  <p class="hint" id="logNote" role="status"></p>
+  <ul class="log" id="logList"></ul>
+  <button class="btn plain" id="logClose" type="button">Đóng</button>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
@@ -139,9 +146,37 @@ function showDate() {
   }).format(new Date());
 }
 
+/* ----- MÁY ĐANG DÙNG: để ghi vào lịch sử đổi ảnh ----- */
+/* Trình duyệt không cho biết tên máy, nên dùng loại máy + một mã ngẫu nhiên nhớ trong trình duyệt này. */
+const DEVICE_CODE = (() => {
+  let code = localStorage.getItem("phom-device");
+  if (!/^[A-Z2-9]{5}$/.test(code)) {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bỏ các chữ dễ nhầm: I, O, 0, 1
+    code = [...crypto.getRandomValues(new Uint8Array(5))].map(n => letters[n % 32]).join("");
+    localStorage.setItem("phom-device", code);
+  }
+  return code;
+})();
+
+async function deviceName() {
+  const ua = navigator.userAgent;
+  const pick = list => list.find(([pattern]) => pattern.test(ua))?.[1];
+  let machine = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPad"
+    : pick([[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Điện thoại Android"], [/Windows/, "Máy tính Windows"], [/Macintosh/, "Máy Mac"], [/Linux/, "Máy tính Linux"]]) || "Máy lạ";
+  const browser = pick([[/Zalo/i, "Zalo"], [/FBAN|FBAV/, "Facebook"], [/Edg/, "Edge"], [/OPR/, "Opera"], [/SamsungBrowser/, "Samsung Internet"],
+    [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]]);
+  try { // Chrome trên Android cho biết thêm đời máy, ví dụ SM-A546E
+    const { model } = await navigator.userAgentData.getHighEntropyValues(["model"]);
+    if (model) machine += ` ${model}`;
+  } catch { /* trình duyệt khác không có */ }
+  return (browser ? `${machine}, ${browser}` : machine).slice(0, 80);
+}
+
 /* Hộp thoại xác nhận. need: "" chỉ hỏi lại, "password" cần mật khẩu admin, "login" cần cả tài khoản.
    Trả về true nếu đồng ý. */
-function ask({ title, text, ok, need = "" }) {
+function ask({ title, text, ok, need = "", photo = "" }) {
+  $("dlgPhoto").hidden = !photo;
+  if (photo) $("dlgPhoto").src = photo;
   $("dlgTitle").textContent = title;
   $("dlgText").textContent = text;
   $("dlgOk").textContent = ok;
@@ -182,6 +217,8 @@ function parseScore(raw) {
 let players = DEFAULT_PLAYERS;
 const activeSeats = () => [0, 1, 2, 3].filter(i => players[i].active);
 
+let changePhoto = () => {}; // gán trong start() khi đã nối được database
+
 const cards = SUITS.map((suit, i) => {
   const card = el("article", "card");
   const h2 = el("h2");
@@ -190,11 +227,22 @@ const cards = SUITS.map((suit, i) => {
   h2.append(icon, el("span", "name"));
   const img = el("img");
   img.alt = "";
+  // Chạm vào ảnh để đổi, ai cũng dùng được, không cần đăng nhập.
+  const photo = el("label", "photo");
+  const file = el("input", "sr");
+  file.type = "file";
+  file.accept = "image/*";
+  file.onchange = () => {
+    const chosen = file.files[0];
+    file.value = "";
+    if (chosen) changePhoto(i, chosen);
+  };
+  photo.append(img, el("span", "", "Đổi ảnh"), file);
   const total = el("div", "total");
   total.append(el("strong", "", "–"), el("span", "", "\u00A0"));
   const wins = el("ul", "wins");
   wins.setAttribute("aria-label", "Số lần ù");
-  card.append(h2, img, total, el("ul", "gaps"), wins);
+  card.append(h2, photo, total, el("ul", "gaps"), wins);
   $("players").append(card);
   return card;
 });
@@ -248,6 +296,7 @@ function renderPlayers() {
   players.forEach((p, i) => {
     cards[i].hidden = fields[i].field.hidden = !p.active;
     cards[i].querySelector(".name").textContent = p.name;
+    cards[i].querySelector(".photo input").setAttribute("aria-label", `Đổi ảnh của ${p.name}`);
     const img = cards[i].querySelector("img");
     if (img.getAttribute("src") !== p.photo) img.src = p.photo;
     fields[i].label.textContent = p.name;
@@ -260,20 +309,20 @@ function renderPlayers() {
 }
 
 /* Cắt vuông và thu nhỏ ảnh ngay trên máy, còn khoảng 20-40 KB, để lưu thẳng vào database */
-async function shrinkPhoto(file) {
-  const url = URL.createObjectURL(file);
+async function shrinkPhoto(source, size = 400) {
+  const url = typeof source === "string" ? source : URL.createObjectURL(source);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const canvas = el("canvas");
-    canvas.width = canvas.height = 400;
+    canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, 400, 400);
+    ctx.fillRect(0, 0, size, size);
     // Ảnh dọc thì lấy lệch lên trên một chút vì mặt thường ở nửa trên.
-    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.3, side, side, 0, 0, 400, 400);
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.3, side, side, 0, 0, size, size);
     return canvas.toDataURL("image/jpeg", 0.8);
   } finally {
     URL.revokeObjectURL(url);
@@ -314,6 +363,7 @@ function openSetup(save) {
       loadingPhotos++;
       try {
         img.src = p.photo = await shrinkPhoto(file.files[0]);
+        p.photoChanged = true;
       } catch (err) {
         console.error(err);
         fail("Không đọc được ảnh này, thử ảnh JPG hoặc PNG.");
@@ -474,7 +524,7 @@ function render(val, onDelete) {
 
 /* ----- KẾT NỐI FIREBASE ----- */
 async function start() {
-  const [{ initializeApp }, { getDatabase, ref, push, set, onValue, remove }] = await Promise.all([
+  const [{ initializeApp }, { getDatabase, ref, push, update, get, query, limitToLast, onValue, remove }] = await Promise.all([
     import(FIREBASE + "firebase-app.js"),
     import(FIREBASE + "firebase-database.js")
   ]);
@@ -507,17 +557,92 @@ async function start() {
   $("logout").addEventListener("click", () => setAdmin(false));
 
   $("openSetup").addEventListener("click", () => {
-    openSetup(list => {
-      const saved = {};
-      list.forEach((p, i) => {
-        saved[`p${i + 1}`] = { name: p.name, active: p.active };
-        if (p.photo.startsWith("data:")) saved[`p${i + 1}`].photo = p.photo;
-      });
-      set(ref(db, "settings"), { players: saved })
+    openSetup(async list => {
+      // Chỉ ghi ảnh vừa đổi, để không đè ảnh người khác mới thay trong lúc bảng này đang mở.
+      const changes = {};
+      for (const [i, p] of list.entries()) {
+        changes[`settings/players/p${i + 1}/name`] = p.name;
+        changes[`settings/players/p${i + 1}/active`] = p.active;
+        if (p.photoChanged) Object.assign(changes, await photoChanges(i, p.name, p.photo));
+      }
+      update(ref(db), changes)
         .then(() => toast("Đã lưu người chơi"))
         .catch(err => { console.error(err); toast("Không lưu được người chơi, kiểm tra mạng hoặc Rules của Firebase."); });
     });
   });
+
+  /* Ảnh mới và dòng lịch sử được ghi cùng một lần: hoặc có cả hai, hoặc không có gì */
+  async function photoChanges(seat, name, photo) {
+    return {
+      [`settings/players/p${seat + 1}/photo`]: photo,
+      [`photoLog/${push(ref(db, "photoLog")).key}`]: {
+        time: Date.now(),
+        name,
+        device: await deviceName(),
+        code: DEVICE_CODE,
+        admin: isAdmin,
+        thumb: await shrinkPhoto(photo, 96)
+      }
+    };
+  }
+
+  changePhoto = async (seat, file) => {
+    let photo;
+    try {
+      photo = await shrinkPhoto(file);
+    } catch (err) {
+      console.error(err);
+      return toast("Không đọc được ảnh này, thử ảnh JPG hoặc PNG.");
+    }
+    const { name } = players[seat];
+    const ok = await ask({
+      title: `Đổi ảnh của ${name}?`,
+      text: `Mọi người sẽ thấy ảnh này. Lịch sử sẽ ghi lại máy của bạn: ${await deviceName()}, mã ${DEVICE_CODE}.`,
+      ok: "Đổi ảnh",
+      photo
+    });
+    if (!ok) return;
+    try {
+      await update(ref(db), await photoChanges(seat, name, photo));
+      toast(`Đã đổi ảnh của ${name}`);
+    } catch (err) {
+      console.error(err);
+      toast("Không đổi được ảnh, kiểm tra mạng hoặc quyền.");
+    }
+  };
+
+  $("openLog").disabled = false;
+  $("openLog").addEventListener("click", async () => {
+    $("logList").replaceChildren();
+    $("logNote").textContent = "Đang tải…";
+    $("log").showModal();
+    try {
+      const snap = await get(query(ref(db, "photoLog"), limitToLast(50)));
+      const items = Object.values(snap.val() || {}).sort((a, b) => b.time - a.time);
+      $("logNote").textContent = items.length
+        ? "50 lần gần nhất. Mỗi trình duyệt có một mã riêng để phân biệt các máy."
+        : "Chưa có ai đổi ảnh.";
+      $("logList").replaceChildren(...items.map(item => {
+        const li = el("li");
+        const img = el("img");
+        img.alt = "";
+        img.src = /^data:image\/jpeg;base64,/.test(item.thumb) ? item.thumb : "upload/khach.svg";
+        const info = el("div");
+        const who = [item.device, `mã ${item.code}`, item.admin === true && "admin"].filter(Boolean).join(", ");
+        info.append(
+          el("b", "", `Đổi ảnh của ${item.name}`),
+          el("span", "", item.code === DEVICE_CODE ? `${who} (máy này)` : who),
+          el("span", "when", Number(item.time) ? `${clock(Number(item.time))}, ${dayFormat.format(Number(item.time))}` : "")
+        );
+        li.append(img, info);
+        return li;
+      }));
+    } catch (err) {
+      console.error(err);
+      $("logNote").textContent = "Không tải được lịch sử, kiểm tra mạng rồi mở lại.";
+    }
+  });
+  $("logClose").addEventListener("click", () => $("log").close());
 
   $("entry").addEventListener("submit", e => {
     e.preventDefault();
