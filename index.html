@@ -457,7 +457,7 @@ function speak(text) {
 
 const spoken = n => `${n < 0 ? "âm " : ""}${String(Math.abs(n)).replace(".", " phẩy ")}`;
 
-/* Ví dụ: Kết thúc ván 5. Thái ù, Trường phải đền. Thiệm 0 điểm, Thái cộng 8, Trường trừ 3.
+/* Ví dụ: Kết thúc ván 5. Thái ù đền, Trường phải đền. Thiệm 0 điểm, Thái cộng 8, Trường trừ 3.
    Điểm hiện tại: Thái 20, hạng nhất. Thiệm 5, hạng nhì. Trường âm 10, hạng bét. */
 function roundLine(scores, no, totals) {
   const type = roundType(scores);
@@ -475,7 +475,7 @@ function roundLine(scores, no, totals) {
   });
   return [
     `Kết thúc ván ${no}.`,
-    type && `${names(type.isWinner)} ù${payer ? `, ${payer} phải đền` : ""}.`,
+    type && `${names(type.isWinner)} ${type.name.toLowerCase()}${payer ? `, ${payer} phải đền` : ""}.`,
     gained.length && `${gained.join(", ")}.`,
     `Điểm hiện tại: ${standing.join(" ")}`,
     new Set(shown).size === 1 && "Tất cả đang hoà."
