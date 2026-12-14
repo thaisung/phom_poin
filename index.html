@@ -438,7 +438,7 @@ function roundType(scores) {
 }
 
 /* ----- ĐỌC ĐIỂM RA LOA ----- */
-/* Dùng giọng đọc có sẵn của máy. Chỉ admin dùng được; mỗi máy admin tự bật/tắt, mặc định bật. */
+/* Dùng giọng đọc có sẵn của máy. Tự đọc chỉ có ở máy admin, mỗi máy tự bật/tắt, mặc định bật. */
 const VOICE_KEY = "phom-voice";
 const synth = window.speechSynthesis;
 const voiceOn = () => isAdmin && canSpeak() && localStorage.getItem(VOICE_KEY) !== "off";
@@ -489,7 +489,7 @@ function renderVoice() {
 
 const noVoice = () => toast(synth ? "Máy này chưa có giọng đọc tiếng Việt." : "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome.");
 
-// Đọc lại vẫn dùng được khi máy này đang tắt tự đọc.
+// Đọc lại thì ai cũng dùng được, kể cả người xem.
 $("replay").addEventListener("click", () => canSpeak() ? speak(lastLine) : noVoice());
 
 $("voice").addEventListener("click", () => {
@@ -603,7 +603,7 @@ function render(val, onDelete) {
   const totals = [0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0)));
   const newest = rounds[0];
   lastLine = newest ? roundLine(newest.scores, rounds.length, totals) : "";
-  $("replay").hidden = !isAdmin || !newest;
+  $("replay").hidden = !newest;
   $("replay").textContent = `Đọc lại ván ${rounds.length}`;
   // Chỉ tự đọc ván vừa nhập, không đọc ván cũ khi mở lại trang sau một lúc.
   if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000 && voiceOn()) {
