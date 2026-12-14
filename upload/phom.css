@@ -138,6 +138,8 @@ td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .btn.solid { color: #fff; background: var(--red); }
 .btn.solid:hover { background: var(--red-deep); }
 .btn.plain { border-color: #8d6f67; color: var(--ink); }
+.replay { display: block; width: calc(100% - 8px); margin: 4px 4px 10px; }
+.replay[hidden] { display: none; }
 
 /* Hộp thoại và thông báo */
 dialog { width: min(360px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 14px; color: var(--ink); background: var(--paper); }
