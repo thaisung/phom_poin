@@ -41,7 +41,7 @@
     <p class="note" id="note">Đang tải điểm…</p>
   </section>
 
-  <div class="foot"><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
+  <div class="foot"><button class="btn plain" id="voice" type="button" disabled></button><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -436,6 +436,60 @@ function roundType(scores) {
   return scores.some(isWinner) ? { name: "Ù", className: "u", isWinner, isPayer: () => false } : null;
 }
 
+/* ----- ĐỌC ĐIỂM RA LOA ----- */
+/* Dùng giọng đọc có sẵn của máy. Mỗi máy tự bật/tắt; chưa chọn thì máy admin bật, máy người xem tắt. */
+const VOICE_KEY = "phom-voice";
+const synth = window.speechSynthesis;
+const voiceOn = () => canSpeak() && (localStorage.getItem(VOICE_KEY) ?? (isAdmin ? "on" : "off")) === "on";
+const vietVoice = () => synth?.getVoices().find(v => /^vi\b|^vi_/i.test(v.lang));
+// Danh sách giọng rỗng nghĩa là máy chưa kịp tải hoặc không liệt kê, khi đó vẫn thử đọc.
+const canSpeak = () => Boolean(synth) && (Boolean(vietVoice()) || !synth.getVoices().length);
+let lastTotals = ""; // câu tổng điểm mới nhất, đọc khi vừa bật loa
+
+function speak(text) {
+  if (synth.speaking || synth.pending) synth.cancel(); // ván mới thì bỏ câu đang đọc dở
+  const line = new SpeechSynthesisUtterance(text);
+  line.lang = "vi-VN";
+  line.voice = vietVoice() || null;
+  synth.speak(line);
+}
+
+const spoken = n => `${n < 0 ? "âm " : ""}${String(Math.abs(n)).replace(".", " phẩy ")}`;
+
+function totalsLine(totals) {
+  return `Tổng điểm: ${activeSeats().map(i => `${players[i].name} ${spoken(totals[i])}`).join(", ")}.`;
+}
+
+function roundLine(scores, no) {
+  const type = roundType(scores);
+  if (!type) return `Ván ${no}.`;
+  const names = test => players.filter((_, i) => scores[i] !== null && test(scores[i])).map(p => p.name).join(" và ");
+  const payer = names(type.isPayer);
+  return `Ván ${no}. ${names(type.isWinner)} ù${payer ? `, ${payer} phải đền` : ""}.`;
+}
+
+function renderVoice() {
+  $("voice").disabled = false;
+  $("voice").textContent = voiceOn() ? "Đọc điểm: Bật" : "Đọc điểm: Tắt";
+}
+
+$("voice").addEventListener("click", () => {
+  if (!voiceOn() && !canSpeak()) {
+    return toast(synth ? "Máy này chưa có giọng đọc tiếng Việt." : "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome.");
+  }
+  localStorage.setItem(VOICE_KEY, voiceOn() ? "off" : "on");
+  renderVoice();
+  if (voiceOn()) speak(`Đã bật đọc điểm. ${lastTotals}`);
+  else synth?.cancel();
+});
+
+// iPhone chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên đọc một câu rỗng ở lần chạm đầu.
+document.addEventListener("click", e => {
+  if (synth && voiceOn() && !e.target.closest("#voice, #entry")) synth.speak(new SpeechSynthesisUtterance(""));
+}, { once: true });
+synth?.getVoices(); // gọi sớm để máy tải danh sách giọng
+synth?.addEventListener?.("voiceschanged", () => { if (!$("voice").disabled) renderVoice(); });
+
 /* ----- HIỂN THỊ ----- */
 const LOGIN_KEY = "phom-admin";
 const LOGIN_VALUE = `${ADMIN_USER}:${ADMIN_PASSWORD}`;
@@ -523,9 +577,16 @@ function render(val, onDelete) {
     return tr;
   });
   $("scoreBody").replaceChildren(...rows);
+  const totals = [0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0)));
+  lastTotals = rounds.length ? totalsLine(totals) : "";
+  // Chỉ đọc ván vừa nhập, không đọc ván cũ khi mở lại trang sau một lúc.
+  const newest = rounds[0];
+  if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000 && voiceOn()) {
+    speak(`${roundLine(newest.scores, rounds.length)} ${lastTotals}`);
+  }
   knownKeys = new Set(rounds.map(r => r.key));
 
-  renderTotals([0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0))), rounds.length > 0);
+  renderTotals(totals, rounds.length > 0);
   renderWins(rounds);
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
   $("note").textContent = isAdmin
@@ -707,6 +768,7 @@ async function start() {
     renderPlayers();
     $("openSetup").hidden = $("logout").hidden = $("entry").hidden = !isAdmin;
     $("login").hidden = isAdmin;
+    renderVoice();
     if (roundsVal === undefined) return;
     render(roundsVal, deleteRound);
     $("addScore").disabled = false;
