@@ -42,7 +42,7 @@
     <p class="note" id="note">Đang tải điểm…</p>
   </section>
 
-  <div class="foot"><button class="btn plain" id="voice" type="button" disabled></button><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
+  <div class="foot"><button class="btn plain" id="voice" type="button" hidden></button><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -438,10 +438,10 @@ function roundType(scores) {
 }
 
 /* ----- ĐỌC ĐIỂM RA LOA ----- */
-/* Dùng giọng đọc có sẵn của máy. Mỗi máy tự bật/tắt; chưa chọn thì máy admin bật, máy người xem tắt. */
+/* Dùng giọng đọc có sẵn của máy. Chỉ admin dùng được; mỗi máy admin tự bật/tắt, mặc định bật. */
 const VOICE_KEY = "phom-voice";
 const synth = window.speechSynthesis;
-const voiceOn = () => canSpeak() && (localStorage.getItem(VOICE_KEY) ?? (isAdmin ? "on" : "off")) === "on";
+const voiceOn = () => isAdmin && canSpeak() && localStorage.getItem(VOICE_KEY) !== "off";
 const vietVoice = () => synth?.getVoices().find(v => /^vi\b|^vi_/i.test(v.lang));
 // Danh sách giọng rỗng nghĩa là máy chưa kịp tải hoặc không liệt kê, khi đó vẫn thử đọc.
 const canSpeak = () => Boolean(synth) && (Boolean(vietVoice()) || !synth.getVoices().length);
@@ -483,13 +483,13 @@ function roundLine(scores, no, totals) {
 }
 
 function renderVoice() {
-  $("voice").disabled = false;
+  $("voice").hidden = !isAdmin;
   $("voice").textContent = voiceOn() ? "Tự đọc điểm: Bật" : "Tự đọc điểm: Tắt";
 }
 
 const noVoice = () => toast(synth ? "Máy này chưa có giọng đọc tiếng Việt." : "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome.");
 
-// Đọc lại luôn dùng được, kể cả khi máy này đang tắt tự đọc.
+// Đọc lại vẫn dùng được khi máy này đang tắt tự đọc.
 $("replay").addEventListener("click", () => canSpeak() ? speak(lastLine) : noVoice());
 
 $("voice").addEventListener("click", () => {
@@ -505,7 +505,7 @@ document.addEventListener("click", e => {
   if (synth && voiceOn() && !e.target.closest("#voice, #replay, #entry")) synth.speak(new SpeechSynthesisUtterance(""));
 }, { once: true });
 synth?.getVoices(); // gọi sớm để máy tải danh sách giọng
-synth?.addEventListener?.("voiceschanged", () => { if (!$("voice").disabled) renderVoice(); });
+synth?.addEventListener?.("voiceschanged", renderVoice);
 
 /* ----- HIỂN THỊ ----- */
 const LOGIN_KEY = "phom-admin";
@@ -603,7 +603,7 @@ function render(val, onDelete) {
   const totals = [0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0)));
   const newest = rounds[0];
   lastLine = newest ? roundLine(newest.scores, rounds.length, totals) : "";
-  $("replay").hidden = !newest;
+  $("replay").hidden = !isAdmin || !newest;
   $("replay").textContent = `Đọc lại ván ${rounds.length}`;
   // Chỉ tự đọc ván vừa nhập, không đọc ván cũ khi mở lại trang sau một lúc.
   if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000 && voiceOn()) {
@@ -641,7 +641,10 @@ async function start() {
   function setAdmin(value) {
     isAdmin = value;
     if (value) localStorage.setItem(LOGIN_KEY, LOGIN_VALUE);
-    else localStorage.removeItem(LOGIN_KEY);
+    else {
+      localStorage.removeItem(LOGIN_KEY);
+      synth?.cancel();
+    }
     redraw();
   }
   $("login").addEventListener("click", async () => {
