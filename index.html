@@ -664,10 +664,10 @@ let playKey = "", justDragged = false, drag = null;
 function playSpot(row) {
   const saved = parseFloat((() => { try { return localStorage.getItem(PLAY_KEY); } catch { return ""; } })());
   if (saved >= 0 && saved <= 1) return saved;
-  // Mặc định: sát bên trái ô số ván, ít che điểm nhất
+  // Mặc định: nằm trên đường ranh giữa hai cột điểm cuối (ví dụ giữa người thứ 2 và thứ 3)
   const box = row.getBoundingClientRect(), size = $("replay").offsetWidth;
-  const roundCell = row.cells[row.cells.length - 1].getBoundingClientRect();
-  return Math.min(1, Math.max(0, (roundCell.left - box.left - size) / (box.width - size)));
+  const lastScore = row.cells[row.cells.length - 2].getBoundingClientRect();
+  return Math.min(1, Math.max(0, (lastScore.left - box.left - size / 2) / (box.width - size)));
 }
 
 function placePlay(spot) {
