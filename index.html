@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=29">
+<link rel="stylesheet" href="upload/phom.css?v=30">
 </head>
 <body>
 
@@ -148,6 +148,7 @@
       <button type="button" id="prevSong" aria-label="Bài trước">⏮&#xFE0E;</button>
       <button type="button" class="big" id="playSong" aria-label="Phát">▶&#xFE0E;</button>
       <button type="button" id="nextSong" aria-label="Bài sau">⏭&#xFE0E;</button>
+      <button type="button" class="stop" id="stopSong" aria-label="Tắt nhạc">■&#xFE0E;</button>
     </div>
     <div class="options">
       <div class="loops" id="loopModes" role="group" aria-label="Kiểu lặp">
@@ -198,6 +199,7 @@
   <button type="button" id="miniPlay" aria-label="Phát">▶&#xFE0E;</button>
   <button type="button" class="mini-name" id="miniOpen" aria-label="Mở danh sách nhạc"></button>
   <button type="button" id="miniNext" aria-label="Bài sau">⏭&#xFE0E;</button>
+  <button type="button" class="stop" id="miniStop" aria-label="Tắt nhạc">✕</button>
 </div>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
 
@@ -672,7 +674,7 @@ function speak(text, { pauseMusic = false } = {}) {
     speechKind = "";
     if (musicPausedBySpeech) {
       musicPausedBySpeech = false;
-      if (musicAllowed() && songUrl) audio.play().catch(() => {});
+      if (musicAllowed() && songUrl) resumeMusic();
     }
   };
   synth.speak(line);
@@ -1487,8 +1489,27 @@ async function playSong(song) {
   renderPlayer();
 }
 
-function stopMusic() {
+/* Tạm dừng / phát tiếp. Trên iPhone, khi nhạc đi qua Web Audio (để chỉnh được âm lượng), có máy
+   dừng thẻ audio mà vẫn còn tiếng, hoặc phát lại không ra tiếng. Nên tạm ngưng / mở lại luôn bộ xử lý
+   âm thanh, và gọi ngay trong lần bấm (không chờ) để iPhone cho phép. */
+function pauseMusic() {
+  musicPausedBySpeech = false;
   audio.pause();
+  gainNode?.context.suspend().catch(() => {});
+  renderPlayer();
+}
+function resumeMusic() {
+  gainNode?.context.resume().catch(() => {});
+  return audio.play().catch(err => {
+    if (err.name !== "AbortError") console.error(err);
+  });
+}
+
+/* Tắt hẳn: dừng nhạc, ẩn thanh nhạc nhỏ; muốn nghe lại thì chọn bài */
+function stopMusic() {
+  musicPausedBySpeech = false;
+  audio.pause();
+  gainNode?.context.suspend().catch(() => {});
   nowSong = null;
   URL.revokeObjectURL(songUrl);
   songUrl = "";
@@ -1611,9 +1632,12 @@ function renderMusicAccess() {
 }
 
 $("playSong").addEventListener("click", () => {
-  if (nowSong && songUrl && !audio.paused) return audio.pause();
+  if (nowSong && songUrl && !audio.paused) return pauseMusic();
+  if (nowSong && songUrl) return resumeMusic(); // đang tạm dừng: phát tiếp ngay trong lần bấm
   playSong(nowSong || songs[0]);
 });
+$("stopSong").addEventListener("click", stopMusic);
+$("miniStop").addEventListener("click", stopMusic);
 $("miniPlay").addEventListener("click", () => $("playSong").click());
 $("prevSong").addEventListener("click", () => stepSong(-1));
 $("nextSong").addEventListener("click", () => stepSong(1));
@@ -1645,8 +1669,9 @@ $("seek").addEventListener("change", () => {
 });
 $("musicClose").addEventListener("click", () => $("music").close());
 if ("mediaSession" in navigator) {
-  navigator.mediaSession.setActionHandler("play", () => audio.play());
-  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("play", () => resumeMusic());
+  navigator.mediaSession.setActionHandler("pause", () => pauseMusic());
+  navigator.mediaSession.setActionHandler("stop", () => stopMusic());
   navigator.mediaSession.setActionHandler("nexttrack", () => stepSong(1));
   navigator.mediaSession.setActionHandler("previoustrack", () => stepSong(-1));
 }
