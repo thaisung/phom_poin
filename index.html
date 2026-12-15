@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=22">
+<link rel="stylesheet" href="upload/phom.css?v=25">
 </head>
 <body>
 
@@ -24,12 +24,16 @@
       <nav class="menu" id="menu" aria-label="Chức năng" hidden>
         <button class="item" id="openStats" type="button" disabled>Thống kê</button>
         <button class="item" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
+        <button class="item" id="openMusic" type="button" hidden>Nhạc</button>
+        <button class="item" id="openTroll" type="button" hidden>Loa troll</button>
         <a class="item" href="sao-luu.html">Bản sao lưu</a>
         <button class="item" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
         <p class="group" id="adminGroup" hidden>Admin</p>
         <button class="item" id="openSetup" type="button" hidden>Người chơi</button>
         <button class="item" id="voice" type="button" hidden></button>
         <button class="item" id="openEntry" type="button" hidden></button>
+        <button class="item" id="musicToggle" type="button" hidden></button>
+        <button class="item" id="trollToggle" type="button" hidden></button>
         <button class="item danger" id="resetAll" type="button" hidden>Kết thúc buổi</button>
       </nav>
     </div>
@@ -129,6 +133,50 @@
     <button class="btn solid" id="shareSend" type="button" disabled>Gửi ảnh</button>
   </div>
 </dialog>
+<dialog id="music" aria-labelledby="musicTitle">
+  <button class="close" id="musicClose" type="button" aria-label="Đóng">×</button>
+  <h2 id="musicTitle">Nhạc</h2>
+  <div class="now">
+    <p class="now-name" id="nowName">Chưa chọn bài</p>
+    <div class="seek">
+      <span id="nowTime">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Tua bài" disabled>
+      <span id="nowDur">0:00</span>
+    </div>
+    <div class="controls">
+      <button type="button" id="prevSong" aria-label="Bài trước">⏮&#xFE0E;</button>
+      <button type="button" class="big" id="playSong" aria-label="Phát">▶&#xFE0E;</button>
+      <button type="button" id="nextSong" aria-label="Bài sau">⏭&#xFE0E;</button>
+    </div>
+    <div class="options">
+      <button type="button" class="loop" id="loopMode"></button>
+      <label class="volume">Âm lượng<input type="range" id="volume" min="0" max="100" value="80"></label>
+    </div>
+  </div>
+  <p class="hint" id="musicNote" role="status"></p>
+  <p class="hint" id="songCount"></p>
+  <ul class="songs" id="songList"></ul>
+  <label class="btn solid upload">Tải nhạc lên<input type="file" id="songFile" accept="audio/*,.mp3,.m4a" class="sr"></label>
+  <p class="hint">Mỗi bài tối đa 8 MB. Nhạc phát trên máy của bạn, mỗi máy tự chỉnh âm lượng.</p>
+</dialog>
+<dialog id="troll" aria-labelledby="trollTitle">
+  <button class="close" id="trollClose" type="button" aria-label="Đóng">×</button>
+  <h2 id="trollTitle">Loa troll</h2>
+  <form id="trollForm" novalidate autocomplete="off">
+    <label>Câu muốn nói<input id="trollText" maxlength="150" placeholder="Ví dụ: Trường ơi, đền tiền đi!"></label>
+    <div class="actions">
+      <button class="btn plain" id="trollTry" type="button">Nói thử</button>
+      <button class="btn solid" id="trollSave">Lưu câu này</button>
+    </div>
+  </form>
+  <p class="hint" id="trollNote" role="status">Chạm vào một câu để loa đọc to. Đang phát nhạc thì nhạc tạm dừng, đọc xong chạy tiếp.</p>
+  <ul class="trolls" id="trollList"></ul>
+</dialog>
+<div class="mini" id="mini" hidden>
+  <button type="button" id="miniPlay" aria-label="Phát">▶&#xFE0E;</button>
+  <button type="button" class="mini-name" id="miniOpen" aria-label="Mở danh sách nhạc"></button>
+  <button type="button" id="miniNext" aria-label="Bài sau">⏭&#xFE0E;</button>
+</div>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
 
 <script type="module">
@@ -574,11 +622,30 @@ const vietVoice = () => synth?.getVoices().find(v => /^vi\b|^vi_/i.test(v.lang))
 const canSpeak = () => Boolean(synth) && (Boolean(vietVoice()) || !synth.getVoices().length);
 let lastLine = ""; // câu đọc của ván mới nhất, dùng cho nút "Đọc lại"
 
-function speak(text) {
-  if (synth.speaking || synth.pending) synth.cancel(); // ván mới thì bỏ câu đang đọc dở
+/* pauseMusic: dừng hẳn nhạc trong lúc đọc (loa troll), đọc xong cho nhạc chạy tiếp.
+   Không có thì chỉ nhỏ nhạc lại (đọc điểm). */
+let speechId = 0, musicPausedBySpeech = false, speechKind = "";
+function speak(text, { pauseMusic = false } = {}) {
+  if (synth.speaking || synth.pending) synth.cancel(); // câu mới thì bỏ câu đang đọc dở
+  const id = ++speechId;
+  speechKind = pauseMusic ? "troll" : "score";
   const line = new SpeechSynthesisUtterance(text);
   line.lang = "vi-VN";
   line.voice = vietVoice() || null;
+  if (pauseMusic && songUrl && !audio.paused) {
+    audio.pause();
+    musicPausedBySpeech = true;
+  }
+  line.onstart = () => duckMusic(true);
+  line.onend = line.onerror = () => {
+    if (id !== speechId) return; // câu này bị câu sau cắt ngang, câu sau sẽ lo phần nhạc
+    duckMusic(false);
+    speechKind = "";
+    if (musicPausedBySpeech) {
+      musicPausedBySpeech = false;
+      if (musicAllowed() && songUrl) audio.play().catch(() => {});
+    }
+  };
   synth.speak(line);
 }
 
@@ -1258,6 +1325,317 @@ $("shareSend").addEventListener("click", () => {
 $("shareClose").addEventListener("click", () => $("share").close());
 $("statsClose").addEventListener("click", () => $("stats").close());
 
+/* ----- NHẠC ----- */
+/* Nhạc lưu trong database giống ảnh đại diện: music/<mã> là tên và thông tin bài,
+   musicData/<mã> là file nhạc chia thành nhiều đoạn (dạng chữ base64).
+   Mỗi máy tự phát, tự chỉnh âm lượng và vòng lặp. Máy đã phát một bài thì giữ file lại,
+   lần sau không phải tải lại. Admin có thể tắt toàn bộ phần nhạc với người xem (settings/music). */
+const MAX_SONG_MB = 8;
+const CHUNK = 512 * 1024; // số ký tự mỗi đoạn
+const LOOP_NAMES = { all: "Lặp cả danh sách", one: "Lặp 1 bài", off: "Không lặp" };
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const audio = new Audio();
+const songBlobs = new Map(); // bài đã tải trong lần mở trang này
+let songs = [], nowSong = null, songUrl = "";
+let musicDb = null; // các hàm database, gán trong start()
+let musicShared = true;
+let gainNode = null, ducked = false, seeking = false;
+
+const pref = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
+const setPref = (key, value) => { try { localStorage.setItem(key, value); } catch { /* bỏ qua */ } };
+let volume = Math.min(1, Math.max(0, Number(pref("phom-volume", "0.8"))));
+let loopMode = LOOP_NAMES[pref("phom-loop", "all")] ? pref("phom-loop", "all") : "all";
+
+// Admin tắt là tắt ở mọi máy, kể cả máy admin; chỉ còn nút bật lại trong menu admin.
+const musicAllowed = () => musicShared;
+
+/* Yêu thích: mỗi máy tự nhớ bài hát và câu troll mình thích, hiện lên đầu danh sách */
+const FAV_SONGS = "phom-fav-songs", FAV_TROLLS = "phom-fav-trolls";
+function favs(name) {
+  try { return new Set(JSON.parse(localStorage.getItem(name) || "[]")); } catch { return new Set(); }
+}
+function favButton(name, key, label, rerender) {
+  const on = favs(name).has(key);
+  const star = el("button", on ? "fav on" : "fav", on ? "★" : "☆");
+  star.type = "button";
+  star.setAttribute("aria-pressed", on);
+  star.setAttribute("aria-label", `Yêu thích: ${label}`);
+  star.onclick = () => {
+    const set = favs(name);
+    set.has(key) ? set.delete(key) : set.add(key);
+    setPref(name, JSON.stringify([...set]));
+    rerender();
+  };
+  return star;
+}
+const mmss = s => Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00";
+const mb = bytes => `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;
+
+/* iPhone không cho trang web đổi âm lượng thẻ audio, nên đi qua Web Audio (GainNode).
+   Phải tạo trong lần chạm của người dùng. */
+function unlockAudio() {
+  try {
+    if (!gainNode) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        const ctx = new Ctx();
+        gainNode = ctx.createGain();
+        ctx.createMediaElementSource(audio).connect(gainNode).connect(ctx.destination);
+      }
+    }
+    gainNode?.context.resume();
+  } catch (err) {
+    console.error(err);
+    gainNode = null;
+  }
+  if (!audio.src) { // cho iPhone ghi nhận thẻ audio này đã được người dùng bấm phát
+    audio.src = SILENT;
+    audio.play().catch(() => {});
+  }
+  applyVolume();
+}
+
+function applyVolume() {
+  const level = volume * (ducked ? 0.25 : 1); // nhỏ nhạc lại khi máy đang đọc điểm
+  if (gainNode) { gainNode.gain.value = level; audio.volume = 1; }
+  else audio.volume = level;
+}
+function duckMusic(on) {
+  ducked = on;
+  applyVolume();
+}
+
+async function songBlob(song) {
+  if (songBlobs.has(song.key)) return songBlobs.get(song.key);
+  const cacheKey = `${location.origin}/__nhac/${song.key}`;
+  let blob = null;
+  try {
+    const hit = await (await caches.open("phom-nhac"))?.match(cacheKey);
+    if (hit) blob = await hit.blob();
+  } catch { /* trình duyệt không có bộ nhớ đệm */ }
+  if (!blob) {
+    const { get, ref, db } = musicDb;
+    const parts = (await get(ref(db, `musicData/${song.key}`))).val();
+    const text = Array.isArray(parts) ? parts.join("") : Object.keys(parts || {}).sort((a, b) => a - b).map(k => parts[k]).join("");
+    if (!text) throw Error("Bài này không còn dữ liệu.");
+    blob = await (await fetch(`data:${song.type || "audio/mpeg"};base64,${text}`)).blob();
+    try { await (await caches.open("phom-nhac")).put(cacheKey, new Response(blob)); } catch { /* bỏ qua */ }
+  }
+  songBlobs.set(song.key, blob);
+  return blob;
+}
+
+async function playSong(song) {
+  if (!song || !musicAllowed()) return;
+  unlockAudio();
+  if (nowSong?.key !== song.key || !songUrl) {
+    nowSong = song;
+    renderPlayer();
+    $("musicNote").textContent = `Đang tải "${song.name}"…`;
+    let blob;
+    try {
+      blob = await songBlob(song);
+    } catch (err) {
+      console.error(err);
+      $("musicNote").textContent = "Không tải được bài này, kiểm tra mạng rồi thử lại.";
+      return;
+    }
+    if (nowSong?.key !== song.key) return; // trong lúc tải đã chọn bài khác
+    URL.revokeObjectURL(songUrl);
+    songUrl = URL.createObjectURL(blob);
+    audio.src = songUrl;
+    $("musicNote").textContent = "";
+  }
+  audio.loop = loopMode === "one";
+  try {
+    await audio.play();
+  } catch (err) {
+    if (err.name === "AbortError") return; // đã chuyển sang bài khác trong lúc đang mở bài này
+    console.error(err);
+    $("musicNote").textContent = "Máy chưa cho phát, bấm nút ▶ thêm lần nữa.";
+  }
+  renderPlayer();
+}
+
+function stopMusic() {
+  audio.pause();
+  nowSong = null;
+  URL.revokeObjectURL(songUrl);
+  songUrl = "";
+  audio.removeAttribute("src");
+  renderPlayer();
+}
+
+function stepSong(dir) {
+  if (!songs.length) return;
+  const at = songs.findIndex(s => s.key === nowSong?.key);
+  playSong(songs[(at + dir + songs.length) % songs.length]);
+}
+
+audio.addEventListener("ended", () => {
+  if (!songUrl || audio.currentSrc !== songUrl) return; // đoạn im lặng dùng để mở loa, không phải hết bài
+  const at = songs.findIndex(s => s.key === nowSong?.key);
+  if (loopMode === "off" && at === songs.length - 1) return renderPlayer();
+  stepSong(1);
+});
+["play", "pause"].forEach(type => audio.addEventListener(type, () => renderPlayer()));
+audio.addEventListener("loadedmetadata", () => renderTime());
+audio.addEventListener("timeupdate", () => renderTime());
+
+function renderTime() {
+  if (!nowSong) return;
+  $("nowTime").textContent = mmss(audio.currentTime);
+  $("nowDur").textContent = mmss(audio.duration);
+  if (!seeking) $("seek").value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
+}
+
+function renderPlayer() {
+  const isPlaying = Boolean(nowSong && songUrl && !audio.paused);
+  const icon = isPlaying ? "❚❚" : "▶︎";
+  const label = isPlaying ? "Tạm dừng" : "Phát";
+  for (const id of ["playSong", "miniPlay"]) {
+    $(id).textContent = icon;
+    $(id).setAttribute("aria-label", label);
+  }
+  $("nowName").textContent = nowSong ? nowSong.name : "Chưa chọn bài";
+  $("miniOpen").textContent = nowSong ? nowSong.name : "";
+  $("mini").hidden = !nowSong || !musicAllowed();
+  document.body.classList.toggle("has-mini", !$("mini").hidden);
+  $("seek").disabled = !nowSong;
+  if (!nowSong) { $("nowTime").textContent = $("nowDur").textContent = "0:00"; $("seek").value = 0; }
+  $("loopMode").textContent = LOOP_NAMES[loopMode];
+  $("volume").value = Math.round(volume * 100);
+  $("songList").querySelectorAll("li").forEach(li => li.classList.toggle("on", li.dataset.key === nowSong?.key));
+  if ("mediaSession" in navigator && nowSong) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: nowSong.name, artist: "Bảng điểm Phỏm" });
+  }
+}
+
+function renderSongs(onDelete) {
+  // Bài yêu thích lên đầu; bấm ⏭ cũng đi theo đúng thứ tự đang hiện
+  const fav = favs(FAV_SONGS);
+  songs.sort((a, b) => (fav.has(b.key) - fav.has(a.key)) || a.time - b.time);
+  $("songList").replaceChildren(...songs.map(song => {
+    const li = el("li");
+    li.dataset.key = song.key;
+    const pick = el("button", "song");
+    pick.type = "button";
+    pick.append(el("b", "", song.name), el("span", "", `${mb(song.size)} · ${song.device || "máy lạ"}${song.time ? `, ${dayFormat.format(song.time)}` : ""}`));
+    pick.onclick = () => playSong(song);
+    li.append(pick, favButton(FAV_SONGS, song.key, song.name, () => renderSongs(onDelete)));
+    if (onDelete) {
+      const remove = el("button", "remove", "Xoá");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Xoá bài ${song.name}`);
+      remove.onclick = () => onDelete(song);
+      li.append(remove);
+    }
+    return li;
+  }));
+  const total = songs.reduce((sum, s) => sum + (s.size || 0), 0);
+  const liked = songs.filter(s => fav.has(s.key)).length;
+  $("songCount").textContent = songs.length
+    ? `${songs.length} bài, ${mb(total)}${liked ? `, ${liked} bài yêu thích ở trên cùng` : ". Bấm ☆ để đưa bài lên đầu."}`
+    : "Chưa có bài nào. Bấm \"Tải nhạc lên\" để thêm.";
+  if (nowSong && !songs.some(s => s.key === nowSong.key)) stopMusic(); // bài đang phát vừa bị xoá
+  renderPlayer();
+}
+
+/* Ẩn/hiện toàn bộ phần nhạc; admin tắt thì mọi máy dừng nhạc ngay */
+function renderMusicAccess() {
+  $("openMusic").hidden = !musicAllowed();
+  $("musicToggle").hidden = !isAdmin;
+  $("musicToggle").textContent = `Nhạc: ${musicShared ? "Bật" : "Tắt"}`;
+  if (!musicAllowed()) {
+    if (nowSong) stopMusic();
+    if ($("music").open) $("music").close();
+  }
+  renderPlayer();
+}
+
+$("playSong").addEventListener("click", () => {
+  if (nowSong && songUrl && !audio.paused) return audio.pause();
+  playSong(nowSong || songs[0]);
+});
+$("miniPlay").addEventListener("click", () => $("playSong").click());
+$("prevSong").addEventListener("click", () => stepSong(-1));
+$("nextSong").addEventListener("click", () => stepSong(1));
+$("miniNext").addEventListener("click", () => stepSong(1));
+$("miniOpen").addEventListener("click", () => $("openMusic").click());
+$("loopMode").addEventListener("click", () => {
+  loopMode = { all: "one", one: "off", off: "all" }[loopMode];
+  setPref("phom-loop", loopMode);
+  audio.loop = loopMode === "one";
+  renderPlayer();
+});
+$("volume").addEventListener("input", () => {
+  volume = $("volume").value / 100;
+  setPref("phom-volume", volume);
+  unlockAudio();
+});
+$("seek").addEventListener("input", () => {
+  seeking = true;
+  if (audio.duration) $("nowTime").textContent = mmss($("seek").value / 1000 * audio.duration);
+});
+$("seek").addEventListener("change", () => {
+  if (audio.duration) audio.currentTime = $("seek").value / 1000 * audio.duration;
+  seeking = false;
+});
+$("musicClose").addEventListener("click", () => $("music").close());
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("nexttrack", () => stepSong(1));
+  navigator.mediaSession.setActionHandler("previoustrack", () => stepSong(-1));
+}
+applyVolume();
+
+/* ----- LOA TROLL ----- */
+/* Câu troll lưu ở troll/<mã>. Ai cũng thêm được, chỉ admin xoá. Chạm vào câu thì máy đó đọc to.
+   Admin có thể tắt với người xem (settings/troll). */
+let trolls = [];
+let trollShared = true;
+const trollAllowed = () => trollShared; // admin tắt là tắt ở mọi máy
+
+function sayTroll(text) {
+  if (!text || !trollAllowed()) return;
+  if (!canSpeak()) return noVoice();
+  speak(text, { pauseMusic: true });
+}
+
+function renderTrolls(onDelete) {
+  const fav = favs(FAV_TROLLS);
+  trolls.sort((a, b) => (fav.has(b.key) - fav.has(a.key)) || b.time - a.time);
+  $("trollList").replaceChildren(...trolls.map(t => {
+    const li = el("li");
+    const say = el("button", "say");
+    say.type = "button";
+    say.append(el("span", "", "📢\uFE0F"), el("b", "", t.text));
+    say.onclick = () => sayTroll(t.text);
+    li.append(say, favButton(FAV_TROLLS, t.key, t.text, () => renderTrolls(onDelete)));
+    if (onDelete) {
+      const remove = el("button", "remove", "Xoá");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Xoá câu: ${t.text}`);
+      remove.onclick = () => onDelete(t);
+      li.append(remove);
+    }
+    return li;
+  }));
+  if (!trolls.length) $("trollList").append(el("li", "empty", "Chưa có câu nào. Nhập câu đầu tiên ở trên."));
+}
+
+function renderTrollAccess() {
+  $("openTroll").hidden = !trollAllowed();
+  $("trollToggle").hidden = !isAdmin;
+  $("trollToggle").textContent = `Loa troll: ${trollShared ? "Bật" : "Tắt"}`;
+  if (!trollAllowed() && speechKind === "troll" && (synth?.speaking || synth?.pending)) synth.cancel(); // đang troll thì dừng ngay
+  if (!trollAllowed() && $("troll").open) $("troll").close();
+}
+
+$("trollTry").addEventListener("click", () => sayTroll($("trollText").value.trim()));
+$("trollClose").addEventListener("click", () => $("troll").close());
+
 /* ----- KẾT NỐI FIREBASE ----- */
 async function start() {
   const [{ initializeApp }, { getDatabase, ref, push, update, get, query, limitToLast, onValue, remove }] = await Promise.all([
@@ -1533,6 +1911,122 @@ async function start() {
     }
   }
 
+  /* Nhạc: danh sách bài (chỉ tên và thông tin, file nhạc chỉ tải khi bấm phát) */
+  musicDb = { db, ref, get };
+  const deleteSong = async song => {
+    const ok = await ask({ title: `Xoá bài "${song.name}"?`, text: "Mọi máy sẽ không phát được bài này nữa.", ok: "Xoá bài", need: "password" });
+    if (!ok) return;
+    try {
+      await update(ref(db), { [`music/${song.key}`]: null, [`musicData/${song.key}`]: null });
+      songBlobs.delete(song.key);
+      window.caches?.open("phom-nhac").then(c => c.delete(`${location.origin}/__nhac/${song.key}`)).catch(() => {});
+      toast("Đã xoá bài");
+    } catch (err) {
+      console.error(err);
+      toast("Không xoá được, kiểm tra mạng hoặc quyền.");
+    }
+  };
+  onValue(ref(db, "music"), snap => {
+    songs = Object.entries(snap.val() || {})
+      .filter(([, s]) => s && typeof s.name === "string")
+      .map(([key, s]) => ({ key, name: s.name.slice(0, 80), size: Number(s.size) || 0, type: String(s.type || ""), time: Number(s.time) || 0, device: String(s.device || "").slice(0, 80) }))
+      .sort((a, b) => a.time - b.time);
+    renderSongs(isAdmin ? deleteSong : null);
+  }, err => console.error(err));
+  $("openMusic").addEventListener("click", () => {
+    if (!musicAllowed()) return;
+    renderSongs(isAdmin ? deleteSong : null);
+    $("music").showModal();
+  });
+  $("musicToggle").addEventListener("click", () => {
+    const next = !musicShared;
+    update(ref(db, "settings"), { music: next })
+      .then(() => toast(next ? "Đã bật nhạc cho mọi máy" : "Đã tắt nhạc ở mọi máy"))
+      .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
+  });
+  $("songFile").addEventListener("change", async () => {
+    const file = $("songFile").files[0];
+    $("songFile").value = "";
+    if (!file || !musicAllowed()) return;
+    if (!/^audio\//.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(file.name)) return toast("File này không phải nhạc.");
+    if (file.size > MAX_SONG_MB * 1048576) return toast(`Bài này ${mb(file.size)}, tối đa ${MAX_SONG_MB} MB.`);
+    $("musicNote").textContent = `Đang tải lên "${file.name}" (${mb(file.size)})…`;
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const parts = [];
+      for (let i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
+      const key = push(ref(db, "music")).key;
+      await update(ref(db), {
+        [`musicData/${key}`]: parts,
+        [`music/${key}`]: {
+          name: file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "Bài không tên",
+          size: file.size,
+          type: file.type || "audio/mpeg",
+          time: Date.now(),
+          device: await deviceName(),
+          code: DEVICE_CODE,
+          admin: isAdmin
+        }
+      });
+      $("musicNote").textContent = "";
+      toast("Đã tải nhạc lên");
+    } catch (err) {
+      console.error(err);
+      $("musicNote").textContent = "Không tải lên được, kiểm tra mạng rồi thử lại.";
+    }
+  });
+
+  /* Loa troll */
+  const deleteTroll = async t => {
+    const ok = await ask({ title: "Xoá câu troll này?", text: `"${t.text}"`, ok: "Xoá câu", need: "password" });
+    if (!ok) return;
+    remove(ref(db, `troll/${t.key}`))
+      .then(() => toast("Đã xoá câu"))
+      .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+  };
+  onValue(ref(db, "troll"), snap => {
+    trolls = Object.entries(snap.val() || {})
+      .filter(([, t]) => typeof t?.text === "string" && t.text.trim())
+      .map(([key, t]) => ({ key, text: t.text.trim().slice(0, 150), time: Number(t.time) || 0 }))
+      .sort((a, b) => b.time - a.time); // câu mới lên đầu
+    renderTrolls(isAdmin ? deleteTroll : null);
+  }, err => console.error(err));
+  $("openTroll").addEventListener("click", () => {
+    if (!trollAllowed()) return;
+    renderTrolls(isAdmin ? deleteTroll : null);
+    $("troll").showModal();
+  });
+  $("trollToggle").addEventListener("click", () => {
+    const next = !trollShared;
+    update(ref(db, "settings"), { troll: next })
+      .then(() => toast(next ? "Đã bật loa troll cho mọi máy" : "Đã tắt loa troll ở mọi máy"))
+      .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
+  });
+  $("trollForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = $("trollText").value.trim().replace(/\s+/g, " ").slice(0, 150);
+    if (!text) return $("trollText").focus();
+    if (!trollAllowed()) return;
+    if (trolls.some(t => t.text.toLowerCase() === text.toLowerCase())) {
+      $("trollText").value = "";
+      return toast("Câu này đã có rồi.");
+    }
+    try {
+      await push(ref(db, "troll"), { text, time: Date.now(), device: await deviceName(), code: DEVICE_CODE, admin: isAdmin });
+      $("trollText").value = "";
+      sayTroll(text);
+      toast("Đã lưu câu troll");
+    } catch (err) {
+      console.error(err);
+      toast("Không lưu được, kiểm tra mạng rồi thử lại.");
+    }
+  });
+
   // Chờ có cả danh sách người chơi lẫn điểm rồi mới vẽ, để không nháy tên và ảnh mặc định.
   let roundsVal, playersReady = false;
   function redraw() {
@@ -1544,6 +2038,8 @@ async function start() {
     $("openEntry").hidden = $("adminGroup").hidden = !isAdmin;
     $("openEntry").textContent = `Người xem nhập điểm: ${openEntry ? "Bật" : "Tắt"}`;
     renderVoice();
+    renderMusicAccess();
+    renderTrollAccess();
     if (roundsVal === undefined) return;
     render(roundsVal, openRound);
     $("addScore").disabled = false;
@@ -1564,6 +2060,8 @@ async function start() {
   onValue(ref(db, "settings"), snap => {
     openEntry = snap.val()?.openEntry === true;
     voiceShared = snap.val()?.voice !== false;
+    musicShared = snap.val()?.music !== false;
+    trollShared = snap.val()?.troll !== false;
     if (!voiceShared) synth?.cancel();
     players = readPlayers(snap.val());
     playersReady = true;
