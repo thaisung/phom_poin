@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=19">
+<link rel="stylesheet" href="upload/phom.css?v=20">
 </head>
 <body>
 
@@ -44,7 +44,6 @@
     <form class="entry" id="entry" hidden autocomplete="off" novalidate>
       <button class="add" id="addScore" disabled>Thêm</button>
     </form>
-    <button class="btn plain replay" id="replay" type="button" hidden></button>
     <table>
       <colgroup id="cols"></colgroup>
       <thead class="sr"><tr id="heads"></tr></thead>
@@ -563,10 +562,12 @@ function roundType(scores) {
 }
 
 /* ----- ĐỌC ĐIỂM RA LOA ----- */
-/* Dùng giọng đọc có sẵn của máy. Tự đọc chỉ có ở máy admin, mỗi máy tự bật/tắt, mặc định bật. */
-const VOICE_KEY = "phom-voice";
+/* Dùng giọng đọc có sẵn của máy. Admin bật/tắt chung cho mọi máy (lưu ở settings/voice, mặc định bật):
+   bật thì máy admin tự đọc mỗi ván mới và mọi máy thấy nút "Đọc lại"; tắt thì không đọc và ẩn nút ở mọi máy. */
 const synth = window.speechSynthesis;
-const voiceOn = () => isAdmin && canSpeak() && localStorage.getItem(VOICE_KEY) !== "off";
+let voiceShared = true;
+let saveVoice = () => {}; // gán trong start() khi đã nối được database
+const voiceOn = () => isAdmin && canSpeak() && voiceShared;
 const vietVoice = () => synth?.getVoices().find(v => /^vi\b|^vi_/i.test(v.lang));
 // Danh sách giọng rỗng nghĩa là máy chưa kịp tải hoặc không liệt kê, khi đó vẫn thử đọc.
 const canSpeak = () => Boolean(synth) && (Boolean(vietVoice()) || !synth.getVoices().length);
@@ -646,28 +647,25 @@ function roundLine({ key, scores }, no, stats) {
   ].filter(Boolean).join(" ");
 }
 
-/* Nút "Đọc lại": người xem luôn thấy; máy admin tắt tự đọc thì ẩn */
-function renderReplay() {
-  $("replay").hidden = !lastLine || (isAdmin && !voiceOn());
-}
-
 function renderVoice() {
-  renderReplay();
   $("voice").hidden = !isAdmin;
-  $("voice").textContent = voiceOn() ? "Tự đọc điểm: Bật" : "Tự đọc điểm: Tắt";
+  $("voice").textContent = `Đọc điểm: ${voiceShared ? "Bật" : "Tắt"}`;
 }
 
 const noVoice = () => toast(synth ? "Máy này chưa có giọng đọc tiếng Việt." : "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome.");
 
-// Đọc lại thì ai cũng dùng được, kể cả người xem.
-$("replay").addEventListener("click", () => canSpeak() ? speak(lastLine) : noVoice());
+// Đọc lại thì ai cũng dùng được, kể cả người xem, khi admin đang bật đọc điểm.
+// Nút ▶ nằm trên dòng ván mới nhất, được vẽ lại mỗi lần bảng đổi nên bắt sự kiện ở cả trang.
+document.addEventListener("click", e => {
+  if (e.target.closest("#replay")) canSpeak() ? speak(lastLine) : noVoice();
+});
 
 $("voice").addEventListener("click", () => {
-  if (!canSpeak()) return noVoice();
-  localStorage.setItem(VOICE_KEY, voiceOn() ? "off" : "on");
-  renderVoice();
-  if (voiceOn()) speak("Đã bật tự đọc điểm.");
-  else synth?.cancel();
+  const next = !voiceShared;
+  saveVoice(next);
+  if (!next) synth?.cancel();
+  else if (canSpeak()) speak("Đã bật đọc điểm.");
+  else noVoice(); // vẫn bật cho các máy khác, chỉ máy này không đọc được
 });
 
 // iPhone chỉ cho phát tiếng sau khi người dùng chạm vào trang, nên đọc một câu rỗng ở lần chạm đầu.
@@ -860,7 +858,15 @@ function render(val, onRound) {
     }
     const td = el("td");
     td.append(btn);
-    if (r.time) td.append(el("span", "time", clock(r.time)));
+    if (i === 0 && voiceShared) {
+      // Ván mới nhất: giờ nhập thành nút ▶ để nghe đọc lại (admin tắt đọc điểm thì không có)
+      const play = el("button", "play");
+      play.type = "button";
+      play.id = "replay";
+      play.setAttribute("aria-label", `Đọc lại ván ${no}`);
+      play.append(el("i", "", "▶\uFE0E"), r.time ? clock(r.time) : "Nghe");
+      td.append(play);
+    } else if (r.time) td.append(el("span", "time", clock(r.time)));
     tr.append(td);
     return tr;
   });
@@ -868,8 +874,6 @@ function render(val, onRound) {
 
   const newest = rounds[0];
   lastLine = newest ? roundLine(newest, rounds.length, stats) : "";
-  renderReplay();
-  $("replay").textContent = `Đọc lại ván ${rounds.length}`;
   // Chỉ đọc và bắn pháo cho ván vừa nhập, không làm lại khi mở trang sau một lúc.
   if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000) {
     if (voiceOn()) speak(lastLine);
@@ -1477,8 +1481,14 @@ async function start() {
       .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
   });
 
+  saveVoice = on => update(ref(db, "settings"), { voice: on })
+    .then(() => toast(on ? "Đã bật đọc điểm cho mọi máy" : "Đã tắt đọc điểm ở mọi máy"))
+    .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
+
   onValue(ref(db, "settings"), snap => {
     openEntry = snap.val()?.openEntry === true;
+    voiceShared = snap.val()?.voice !== false;
+    if (!voiceShared) synth?.cancel();
     players = readPlayers(snap.val());
     playersReady = true;
     redraw();

@@ -150,8 +150,12 @@ td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .btn.plain { border-color: #8d6f67; color: var(--ink); }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .status a { color: var(--gold); }
-.replay { display: block; width: calc(100% - 8px); margin: 4px 4px 10px; }
-.replay[hidden] { display: none; }
+/* Nút ▶ đọc lại, thay cho giờ nhập ở dòng ván mới nhất */
+.play { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 56px; min-height: 30px; margin-top: 4px; padding: 0; border: 0; border-radius: 99px; color: #fff; background: var(--green); font-size: 13px; font-weight: 700; animation: slide-in .5s ease-out; }
+.play i { font-style: normal; font-size: 10px; }
+.play:hover { background: #0e4f2e; }
+.play:active { transform: scale(.95); }
+@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } }
 
 /* Hộp thoại và thông báo */
 dialog { width: min(360px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 14px; color: var(--ink); background: var(--paper); }
