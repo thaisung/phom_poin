@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=16">
+<link rel="stylesheet" href="upload/phom.css?v=17">
 </head>
 <body>
 
@@ -46,7 +46,9 @@
     <button class="btn plain" id="openStats" type="button" disabled>Thống kê</button>
     <button class="btn plain" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
     <button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
+    <a class="btn plain" href="sao-luu.html">Bản sao lưu</a>
     <button class="btn plain" id="voice" type="button" hidden></button>
+    <button class="btn plain" id="openEntry" type="button" hidden></button>
     <button class="btn" id="resetAll" type="button" hidden>Kết thúc buổi</button>
   </div>
 </main>
@@ -181,9 +183,59 @@ $("toastAction").addEventListener("click", () => {
   run?.();
 });
 
-function setStatus(message) {
+/* withBackup: thêm đường dẫn tới bản sao lưu, dùng khi không tải được bảng điểm */
+function setStatus(message, withBackup = false) {
   $("status").textContent = message;
+  if (withBackup) {
+    const link = el("a", "", "Xem bản sao lưu");
+    link.href = "sao-luu.html";
+    $("status").append(" ", link);
+  }
   $("status").hidden = !message;
+}
+
+/* ----- SAO LƯU TRÊN MÁY NÀY ----- */
+/* Mỗi lần bảng điểm thay đổi, ghi một bản chữ (txt) vào bộ nhớ trình duyệt.
+   Database có sự cố thì mở trang sao-luu.html trên máy này để xem và tải file .txt.
+   Giữ 15 buổi gần nhất; buổi đã kết thúc vẫn còn vì bảng trống thì không ghi đè. */
+const BACKUP_KEY = "phom-backups";
+const txtSigned = n => n > 0 ? `+${n}` : String(n);
+
+function backupText(chrono, stats) {
+  const seats = [0, 1, 2, 3].filter(i => stats.seat[i].played.length);
+  const shown = seats.map(i => stats.seat[i].total);
+  const lines = [
+    "BẢNG ĐIỂM PHỎM - BẢN SAO LƯU",
+    `Cập nhật lúc ${clock(Date.now())}, ${dayFormat.format(Date.now())}`,
+    `Người chơi: ${seats.map(i => players[i].name).join(", ")}`,
+    "",
+    ...chrono.map((round, k) => {
+      const type = roundType(round.scores);
+      const who = test => seats.filter(i => round.scores[i] !== null && test(round.scores[i])).map(i => players[i].name).join(", ");
+      const note = type ? `   [${type.name}: ${who(type.isWinner)}${type.className === "u-den" ? `, đền: ${who(type.isPayer)}` : ""}]` : "";
+      const time = round.time ? ` (${clock(round.time)})` : "";
+      return `Ván ${k + 1}${time}: ${seats.filter(i => round.scores[i] !== null).map(i => `${players[i].name} ${txtSigned(round.scores[i])}`).join(", ")}${note}`;
+    }),
+    "",
+    `TỔNG SAU ${chrono.length} VÁN:`,
+    ...[...seats].sort((a, b) => stats.seat[b].total - stats.seat[a].total).map(i => {
+      const s = stats.seat[i];
+      return `  ${players[i].name}: ${txtSigned(s.total)} (${RANK_NAMES[rankOf(s.total, shown)] || "Hoà"}), ù ${s.u + s.uDen}, ù đền ${s.uDen}, phải đền ${s.pays}`;
+    })
+  ];
+  return lines.join("\n");
+}
+
+function saveBackup(chrono, stats) {
+  if (!chrono.length) return;
+  try {
+    const id = chrono[0].key; // ván đầu tiên đánh dấu buổi chơi
+    const list = (JSON.parse(localStorage.getItem(BACKUP_KEY) || "[]") || []).filter(b => b.id !== id);
+    list.unshift({ id, start: chrono[0].time, updated: Date.now(), count: chrono.length, text: backupText(chrono, stats) });
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, 15)));
+  } catch (err) {
+    console.error(err); // bộ nhớ đầy hoặc trình duyệt chặn: bỏ qua, không ảnh hưởng bảng điểm
+  }
 }
 
 /* Giờ và ngày nhập điểm, luôn theo giờ Việt Nam */
@@ -609,6 +661,7 @@ const LOGIN_KEY = "phom-admin";
 const LOGIN_VALUE = `${ADMIN_USER}:${ADMIN_PASSWORD}`;
 let isAdmin = localStorage.getItem(LOGIN_KEY) === LOGIN_VALUE;
 let knownKeys = null; // null = chưa tải lần nào
+let openEntry = false; // admin cho phép người xem nhập điểm (lưu ở settings/openEntry)
 
 const RANK_NAMES = { first: "Nhất", second: "Nhì", third: "Ba", last: "Bét" };
 /* Hạng của một tổng điểm so với mọi người đang chơi; "" nếu tất cả bằng nhau */
@@ -759,6 +812,7 @@ function render(val, onRound) {
   const chrono = [...rounds].reverse();
   const stats = analyze(chrono);
   current = { chrono, stats };
+  saveBackup(chrono, stats);
 
   const rows = rounds.map((r, i) => {
     const no = rounds.length - i;
@@ -808,7 +862,7 @@ function render(val, onRound) {
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
   $("note").textContent = isAdmin
     ? (rounds.length ? "Chạm vào số ván để sửa hoặc xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.")
-    : (rounds.length ? "" : "Chưa có ván nào.");
+    : (rounds.length ? "" : openEntry ? "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên." : "Chưa có ván nào.");
   $("note").hidden = !$("note").textContent;
   $("resetAll").hidden = !isAdmin || !rounds.length;
   $("openStats").disabled = false;
@@ -1383,14 +1437,27 @@ async function start() {
   function redraw() {
     if (!playersReady) return;
     renderPlayers();
-    $("openSetup").hidden = $("logout").hidden = $("entry").hidden = !isAdmin;
+    $("openSetup").hidden = $("logout").hidden = !isAdmin;
+    $("entry").hidden = !isAdmin && !openEntry;
     $("login").hidden = isAdmin;
+    $("openEntry").hidden = !isAdmin;
+    $("openEntry").textContent = `Người xem nhập điểm: ${openEntry ? "Bật" : "Tắt"}`;
     renderVoice();
     if (roundsVal === undefined) return;
     render(roundsVal, openRound);
     $("addScore").disabled = false;
   }
+  // Admin bật/tắt cho người xem được nhập điểm. Người xem chỉ thêm ván (và hoàn tác ván mình vừa thêm),
+  // không sửa, xoá hay kết thúc buổi được.
+  $("openEntry").addEventListener("click", () => {
+    const next = !openEntry;
+    update(ref(db, "settings"), { openEntry: next })
+      .then(() => toast(next ? "Người xem đã nhập được điểm" : "Đã tắt, chỉ admin nhập điểm"))
+      .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
+  });
+
   onValue(ref(db, "settings"), snap => {
+    openEntry = snap.val()?.openEntry === true;
     players = readPlayers(snap.val());
     playersReady = true;
     redraw();
@@ -1406,8 +1473,12 @@ async function start() {
   }, err => {
     console.error(err);
     $("note").textContent = "Không đọc được điểm.";
-    setStatus("Không có quyền đọc dữ liệu Firebase.");
+    setStatus("Không đọc được dữ liệu Firebase.", true);
   });
+  // Quá 12 giây chưa có bảng điểm thì chỉ đường tới bản sao lưu.
+  setTimeout(() => {
+    if (roundsVal === undefined) setStatus("Chưa tải được bảng điểm.", true);
+  }, 12000);
 
   // Chỉ báo mất mạng nếu quá 4 giây, vì lúc mới mở trang luôn chưa kết nối.
   let offlineTimer;
@@ -1423,7 +1494,7 @@ document.addEventListener("visibilitychange", showDate);
 start().catch(err => {
   console.error(err);
   $("note").textContent = "Không tải được điểm.";
-  setStatus("Không kết nối được Firebase. Kiểm tra mạng rồi tải lại trang.");
+  setStatus("Không kết nối được Firebase. Kiểm tra mạng rồi tải lại trang.", true);
 });
 </script>
 </body>
