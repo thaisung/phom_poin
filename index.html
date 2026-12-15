@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=31">
+<link rel="stylesheet" href="upload/phom.css?v=32">
 </head>
 <body>
 
@@ -195,9 +195,15 @@
   <label class="slider">Độ cao <output id="pitchOut"></output><input type="range" id="voicePitch" min="0.3" max="2" step="0.05"></label>
   <button class="btn solid" id="voiceTry" type="button">Nghe thử</button>
 </dialog>
+<dialog id="trollPick" aria-labelledby="trollPickTitle">
+  <button class="close" id="trollPickClose" type="button" aria-label="Đóng">×</button>
+  <h2 id="trollPickTitle">Chọn câu troll</h2>
+  <p class="hint">Chạm vào câu để phát. Câu ★ yêu thích nằm trên cùng.</p>
+  <ul class="songs troll-pick" id="trollChips"></ul>
+</dialog>
 <div class="trollbar" id="trollBar" hidden>
   <button type="button" class="open" id="trollBarOpen" aria-label="Mở loa troll">📢&#xFE0F;</button>
-  <div class="chips" id="trollChips" role="group" aria-label="Câu troll"></div>
+  <button type="button" class="list-toggle" id="trollListToggle" aria-haspopup="dialog"><span id="trollLast">Danh sách câu troll</span><b aria-hidden="true">▲</b></button>
   <button type="button" class="hide" id="trollBarHide" aria-label="Ẩn thanh troll">✕</button>
 </div>
 <div class="mini" id="mini" hidden>
@@ -1739,6 +1745,7 @@ function sayTroll(text) {
   if (!text || !trollAllowed()) return;
   if (!canSpeak()) return noVoice();
   speak(text, { pauseMusic: true });
+  lastTroll = text;
   showTrollBar(true); // đã phát troll thì hiện thanh troll để bấm tiếp cho nhanh
 }
 
@@ -1778,21 +1785,32 @@ function renderTrollAccess() {
 /* Thanh troll ở cuối màn hình: chỉ hiện sau khi máy này phát một câu troll; chạm câu là đọc ngay.
    Nút ✕ ẩn thanh và dừng câu đang đọc, không đụng tới nhạc. Phát troll lần sau thì thanh hiện lại. */
 let trollBarShown = false;
+let lastTroll = "";
 function showTrollBar(on) {
   trollBarShown = on;
+  if (!on && $("trollPick").open) $("trollPick").close();
   renderTrollBar();
 }
+/* Nút giữa thanh mở bảng chọn câu (giống bảng nhạc): câu ★ lên đầu, mới nhất trước.
+   Chạm một câu là bảng tự đóng rồi đọc câu đó. */
 function renderTrollBar() {
   const fav = favs(FAV_TROLLS);
-  $("trollChips").replaceChildren(...trolls.map(t => {
-    const chip = el("button", fav.has(t.key) ? "fav-chip" : "", `${fav.has(t.key) ? "★ " : ""}${t.text}`);
-    chip.type = "button";
-    chip.onclick = () => sayTroll(t.text);
-    return chip;
+  const list = [...trolls].sort((a, b) => (fav.has(b.key) - fav.has(a.key)) || b.time - a.time);
+  $("trollChips").replaceChildren(...list.map(t => {
+    const row = el("li", fav.has(t.key) ? "fav-chip" : "");
+    const pick = el("button", "song", `${fav.has(t.key) ? "★ " : ""}${t.text}`);
+    pick.type = "button";
+    pick.onclick = () => { $("trollPick").close(); sayTroll(t.text); };
+    row.append(pick);
+    return row;
   }));
+  $("trollLast").textContent = lastTroll ? `🔊 ${lastTroll}` : "Danh sách câu troll";
   $("trollBar").hidden = !trollAllowed() || !trollBarShown || !trolls.length;
+  if ($("trollBar").hidden && $("trollPick").open) $("trollPick").close();
   document.body.classList.toggle("has-troll", !$("trollBar").hidden);
 }
+$("trollListToggle").addEventListener("click", () => $("trollPick").showModal());
+$("trollPickClose").addEventListener("click", () => $("trollPick").close());
 $("trollBarOpen").addEventListener("click", () => $("openTroll").click());
 $("trollBarHide").addEventListener("click", () => {
   if (speechKind === "troll" && (synth?.speaking || synth?.pending)) synth.cancel(); // nhạc (nếu bị dừng) sẽ chạy tiếp
