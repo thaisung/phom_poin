@@ -150,12 +150,13 @@ td.winner, td.payer { line-height: 1.15; font-weight: 700; }
 .btn.plain { border-color: #8d6f67; color: var(--ink); }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .status a { color: var(--gold); }
-/* Nút ▶ đọc lại, thay cho giờ nhập ở dòng ván mới nhất */
-.play { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 56px; min-height: 30px; margin-top: 4px; padding: 0; border: 0; border-radius: 99px; color: #fff; background: var(--green); font-size: 13px; font-weight: 700; animation: slide-in .5s ease-out; }
-.play i { font-style: normal; font-size: 10px; }
+/* Nút ▶ vuông đè lên hàng ván mới nhất, kéo được sang trái phải */
+.sheet { position: relative; }
+.play { position: absolute; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; padding: 0 0 0 3px; border: 2px solid #fff; border-radius: 8px; color: #fff; background: var(--green); box-shadow: 0 2px 8px rgb(43 21 18 / .4); font-size: 17px; line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .play:hover { background: #0e4f2e; }
-.play:active { transform: scale(.95); }
-@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } }
+.play:active { cursor: grabbing; }
+.play.enter { animation: slide-in .5s ease-out; }
+@keyframes slide-in { from { opacity: 0; translate: 24px 0; } }
 
 /* Hộp thoại và thông báo */
 dialog { width: min(360px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 14px; color: var(--ink); background: var(--paper); }

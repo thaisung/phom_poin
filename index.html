@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=20">
+<link rel="stylesheet" href="upload/phom.css?v=21">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
     <form class="entry" id="entry" hidden autocomplete="off" novalidate>
       <button class="add" id="addScore" disabled>Thêm</button>
     </form>
+    <button class="play" id="replay" type="button" hidden aria-label="Đọc lại ván mới nhất. Kéo sang trái phải để dời chỗ.">▶&#xFE0E;</button>
     <table>
       <colgroup id="cols"></colgroup>
       <thead class="sr"><tr id="heads"></tr></thead>
@@ -655,10 +656,61 @@ function renderVoice() {
 const noVoice = () => toast(synth ? "Máy này chưa có giọng đọc tiếng Việt." : "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome.");
 
 // Đọc lại thì ai cũng dùng được, kể cả người xem, khi admin đang bật đọc điểm.
-// Nút ▶ nằm trên dòng ván mới nhất, được vẽ lại mỗi lần bảng đổi nên bắt sự kiện ở cả trang.
-document.addEventListener("click", e => {
-  if (e.target.closest("#replay")) canSpeak() ? speak(lastLine) : noVoice();
+/* Nút ▶ vuông nằm đè lên hàng ván mới nhất. Kéo sang trái/phải để không che điểm;
+   máy nhớ chỗ đã kéo (tỉ lệ 0..1 theo chiều ngang của hàng). Admin tắt đọc điểm thì ẩn ở mọi máy. */
+const PLAY_KEY = "phom-play-x";
+let playKey = "", justDragged = false, drag = null;
+
+function playSpot(row) {
+  const saved = parseFloat((() => { try { return localStorage.getItem(PLAY_KEY); } catch { return ""; } })());
+  if (saved >= 0 && saved <= 1) return saved;
+  // Mặc định: sát bên trái ô số ván, ít che điểm nhất
+  const box = row.getBoundingClientRect(), size = $("replay").offsetWidth;
+  const roundCell = row.cells[row.cells.length - 1].getBoundingClientRect();
+  return Math.min(1, Math.max(0, (roundCell.left - box.left - size) / (box.width - size)));
+}
+
+function placePlay(spot) {
+  const btn = $("replay"), row = $("scoreBody").rows[0];
+  btn.hidden = !row || !lastLine || !voiceShared;
+  if (btn.hidden) return;
+  if (spot !== undefined) try { localStorage.setItem(PLAY_KEY, spot); } catch { /* không lưu được thì thôi */ }
+  const sheet = btn.offsetParent.getBoundingClientRect(), box = row.getBoundingClientRect(), size = btn.offsetWidth;
+  btn.style.top = `${box.top - sheet.top + (box.height - size) / 2}px`;
+  btn.style.left = `${box.left - sheet.left + (spot ?? playSpot(row)) * (box.width - size)}px`;
+  if (playKey !== lastLine) { // ván mới: cho nút trượt vào lại
+    playKey = lastLine;
+    btn.classList.remove("enter");
+    void btn.offsetWidth;
+    btn.classList.add("enter");
+  }
+}
+
+function spotFromPointer(x) {
+  const box = $("scoreBody").rows[0].getBoundingClientRect(), size = $("replay").offsetWidth;
+  return Math.min(1, Math.max(0, (x - box.left - size / 2) / (box.width - size)));
+}
+$("replay").addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, moved: false };
+  $("replay").setPointerCapture(e.pointerId);
 });
+$("replay").addEventListener("pointermove", e => {
+  if (!drag || (!drag.moved && Math.abs(e.clientX - drag.x) < 6)) return;
+  drag.moved = true;
+  placePlay(spotFromPointer(e.clientX));
+});
+$("replay").addEventListener("pointerup", () => { justDragged = Boolean(drag?.moved); drag = null; });
+$("replay").addEventListener("pointercancel", () => { drag = null; });
+$("replay").addEventListener("click", () => {
+  if (justDragged) { justDragged = false; return; } // vừa kéo thì không đọc
+  canSpeak() ? speak(lastLine) : noVoice();
+});
+$("replay").addEventListener("keydown", e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  placePlay(Math.min(1, Math.max(0, playSpot($("scoreBody").rows[0]) + (e.key === "ArrowRight" ? 0.05 : -0.05))));
+});
+new ResizeObserver(() => placePlay()).observe(document.querySelector(".sheet"));
 
 $("voice").addEventListener("click", () => {
   const next = !voiceShared;
@@ -858,15 +910,7 @@ function render(val, onRound) {
     }
     const td = el("td");
     td.append(btn);
-    if (i === 0 && voiceShared) {
-      // Ván mới nhất: giờ nhập thành nút ▶ để nghe đọc lại (admin tắt đọc điểm thì không có)
-      const play = el("button", "play");
-      play.type = "button";
-      play.id = "replay";
-      play.setAttribute("aria-label", `Đọc lại ván ${no}`);
-      play.append(el("i", "", "▶\uFE0E"), r.time ? clock(r.time) : "Nghe");
-      td.append(play);
-    } else if (r.time) td.append(el("span", "time", clock(r.time)));
+    if (r.time) td.append(el("span", "time", clock(r.time)));
     tr.append(td);
     return tr;
   });
@@ -881,6 +925,7 @@ function render(val, onRound) {
     if (type) celebrate(type.className === "u-den");
   }
   knownKeys = new Set(rounds.map(r => r.key));
+  placePlay();
 
   renderTotals(stats.seat.map(s => s.total), rounds.length > 0);
   renderWins(stats, rounds.length);
