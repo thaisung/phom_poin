@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=32">
+<link rel="stylesheet" href="upload/phom.css?v=33">
 </head>
 <body>
 
@@ -681,14 +681,32 @@ function speak(text, { pauseMusic = false } = {}) {
   line.onstart = () => duckMusic(true);
   line.onend = line.onerror = () => {
     if (id !== speechId) return; // câu này bị câu sau cắt ngang, câu sau sẽ lo phần nhạc
-    duckMusic(false);
-    speechKind = "";
-    if (musicPausedBySpeech) {
-      musicPausedBySpeech = false;
-      if (musicAllowed() && songUrl) resumeMusic();
-    }
+    speechDone();
   };
   synth.speak(line);
+  playIcon();
+}
+function speechDone() {
+  duckMusic(false);
+  speechKind = "";
+  if (musicPausedBySpeech) {
+    musicPausedBySpeech = false;
+    if (musicAllowed() && songUrl) resumeMusic();
+  }
+  playIcon();
+}
+/* Dừng câu đọc điểm đang đọc. Tự dọn trạng thái luôn, vì iPhone có khi không báo onend sau cancel. */
+function stopScoreSpeech() {
+  speechId++;
+  synth.cancel();
+  speechDone();
+}
+// Nút ▶ thành ■ khi đang đọc điểm: bấm ■ để dừng, bấm ▶ lại thì đọc lại từ đầu.
+function playIcon() {
+  const btn = $("replay"), on = speechKind === "score";
+  btn.textContent = on ? "■\uFE0E" : "▶\uFE0E";
+  btn.classList.toggle("stop", on);
+  btn.setAttribute("aria-label", on ? "Dừng đọc điểm" : "Đọc lại ván mới nhất. Kéo sang trái phải để dời chỗ.");
 }
 
 const spoken = n => `${n < 0 ? "âm " : ""}${String(Math.abs(n)).replace(".", " phẩy ")}`;
@@ -813,6 +831,7 @@ $("replay").addEventListener("pointerup", () => { justDragged = Boolean(drag?.mo
 $("replay").addEventListener("pointercancel", () => { drag = null; });
 $("replay").addEventListener("click", () => {
   if (justDragged) { justDragged = false; return; } // vừa kéo thì không đọc
+  if (speechKind === "score") return stopScoreSpeech();
   canSpeak() ? speak(lastLine) : noVoice();
 });
 $("replay").addEventListener("keydown", e => {
