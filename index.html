@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=18">
+<link rel="stylesheet" href="upload/phom.css?v=19">
 </head>
 <body>
 
@@ -109,6 +109,7 @@
   </form>
 </dialog>
 <dialog id="stats" aria-labelledby="statsTitle">
+  <button class="close" id="statsClose" type="button" aria-label="Đóng">×</button>
   <h2 id="statsTitle">Thống kê buổi này</h2>
   <p class="hint" id="chartNote">Điểm cộng dồn sau từng ván. Chạm vào biểu đồ để xem từng ván.</p>
   <div class="chart" id="chart"></div>
@@ -118,7 +119,6 @@
   <h3>Các buổi trước</h3>
   <p class="hint" id="monthNote" role="status"></p>
   <ul class="log sessions" id="sessionList"></ul>
-  <button class="btn plain" id="statsClose" type="button">Đóng</button>
 </dialog>
 <dialog id="share" aria-labelledby="shareTitle">
   <h2 id="shareTitle">Chia sẻ kết quả</h2>
@@ -646,7 +646,13 @@ function roundLine({ key, scores }, no, stats) {
   ].filter(Boolean).join(" ");
 }
 
+/* Nút "Đọc lại": người xem luôn thấy; máy admin tắt tự đọc thì ẩn */
+function renderReplay() {
+  $("replay").hidden = !lastLine || (isAdmin && !voiceOn());
+}
+
 function renderVoice() {
+  renderReplay();
   $("voice").hidden = !isAdmin;
   $("voice").textContent = voiceOn() ? "Tự đọc điểm: Bật" : "Tự đọc điểm: Tắt";
 }
@@ -862,7 +868,7 @@ function render(val, onRound) {
 
   const newest = rounds[0];
   lastLine = newest ? roundLine(newest, rounds.length, stats) : "";
-  $("replay").hidden = !newest;
+  renderReplay();
   $("replay").textContent = `Đọc lại ván ${rounds.length}`;
   // Chỉ đọc và bắn pháo cho ván vừa nhập, không làm lại khi mở trang sau một lúc.
   if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000) {
@@ -1042,7 +1048,7 @@ function renderSessions(list) {
   });
   const ranking = Object.entries(tally).sort((a, b) => b[1] - a[1]);
   $("monthNote").textContent = !sessions.length
-    ? "Chưa có buổi nào. Admin bấm \"Kết thúc buổi\" ở cuối trang để lưu buổi đang chơi."
+    ? "Chưa có buổi nào. Admin vào Chức năng, chọn \"Kết thúc buổi\" để lưu buổi đang chơi."
     : ranking.length
       ? `Tháng ${month}: ${ranking.map(([who, n]) => `${who} nhất ${n} buổi`).join(", ")}.`
       : `Tháng ${month} chưa có buổi nào.`;
