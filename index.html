@@ -176,7 +176,6 @@
       <button class="btn solid" id="trollSave">Lưu câu này</button>
     </div>
   </form>
-  <label class="check"><input type="checkbox" id="trollBarToggle"> Hiện thanh troll ở cuối màn hình</label>
   <p class="hint" id="trollNote" role="status">Chạm vào một câu để loa đọc to. Đang phát nhạc thì nhạc tạm dừng, đọc xong chạy tiếp.</p>
   <ul class="trolls" id="trollList"></ul>
 </dialog>
@@ -1740,6 +1739,7 @@ function sayTroll(text) {
   if (!text || !trollAllowed()) return;
   if (!canSpeak()) return noVoice();
   speak(text, { pauseMusic: true });
+  showTrollBar(true); // đã phát troll thì hiện thanh troll để bấm tiếp cho nhanh
 }
 
 function renderTrolls(onDelete) {
@@ -1775,8 +1775,13 @@ function renderTrollAccess() {
   renderTrollBar();
 }
 
-/* Thanh troll ở cuối màn hình: chạm câu là đọc ngay. Mỗi máy tự bật/tắt thanh (mặc định bật). */
-const trollBarOn = () => { try { return localStorage.getItem("phom-troll-bar") !== "off"; } catch { return true; } };
+/* Thanh troll ở cuối màn hình: chỉ hiện sau khi máy này phát một câu troll; chạm câu là đọc ngay.
+   Nút ✕ ẩn thanh và dừng câu đang đọc, không đụng tới nhạc. Phát troll lần sau thì thanh hiện lại. */
+let trollBarShown = false;
+function showTrollBar(on) {
+  trollBarShown = on;
+  renderTrollBar();
+}
 function renderTrollBar() {
   const fav = favs(FAV_TROLLS);
   $("trollChips").replaceChildren(...trolls.map(t => {
@@ -1785,19 +1790,13 @@ function renderTrollBar() {
     chip.onclick = () => sayTroll(t.text);
     return chip;
   }));
-  $("trollBar").hidden = !trollAllowed() || !trollBarOn() || !trolls.length;
+  $("trollBar").hidden = !trollAllowed() || !trollBarShown || !trolls.length;
   document.body.classList.toggle("has-troll", !$("trollBar").hidden);
-  $("trollBarToggle").checked = trollBarOn();
 }
 $("trollBarOpen").addEventListener("click", () => $("openTroll").click());
 $("trollBarHide").addEventListener("click", () => {
-  try { localStorage.setItem("phom-troll-bar", "off"); } catch { /* bỏ qua */ }
-  renderTrollBar();
-  toast("Đã ẩn thanh troll. Bật lại trong Chức năng → Loa troll.");
-});
-$("trollBarToggle").addEventListener("change", () => {
-  try { localStorage.setItem("phom-troll-bar", $("trollBarToggle").checked ? "on" : "off"); } catch { /* bỏ qua */ }
-  renderTrollBar();
+  if (speechKind === "troll" && (synth?.speaking || synth?.pending)) synth.cancel(); // nhạc (nếu bị dừng) sẽ chạy tiếp
+  showTrollBar(false);
 });
 
 $("trollTry").addEventListener("click", () => sayTroll($("trollText").value.trim()));
