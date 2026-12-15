@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=17">
+<link rel="stylesheet" href="upload/phom.css?v=18">
 </head>
 <body>
 
@@ -18,9 +18,20 @@
     <h1>Bảng điểm Phỏm</h1>
     <div class="meta"><span id="date"></span><span id="count"></span></div>
     <div class="tools">
-      <button class="setup" id="openSetup" type="button" hidden>Người chơi</button>
+      <button class="setup" id="menuButton" type="button" aria-expanded="false" aria-controls="menu">Chức năng ▾</button>
       <button class="setup" id="logout" type="button" hidden>Đăng xuất</button>
       <button class="setup" id="login" type="button" hidden>Đăng nhập</button>
+      <nav class="menu" id="menu" aria-label="Chức năng" hidden>
+        <button class="item" id="openStats" type="button" disabled>Thống kê</button>
+        <button class="item" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
+        <a class="item" href="sao-luu.html">Bản sao lưu</a>
+        <button class="item" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
+        <p class="group" id="adminGroup" hidden>Admin</p>
+        <button class="item" id="openSetup" type="button" hidden>Người chơi</button>
+        <button class="item" id="voice" type="button" hidden></button>
+        <button class="item" id="openEntry" type="button" hidden></button>
+        <button class="item danger" id="resetAll" type="button" hidden>Kết thúc buổi</button>
+      </nav>
     </div>
   </div>
 </header>
@@ -42,15 +53,7 @@
     <p class="note" id="note">Đang tải điểm…</p>
   </section>
 
-  <div class="foot">
-    <button class="btn plain" id="openStats" type="button" disabled>Thống kê</button>
-    <button class="btn plain" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
-    <button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
-    <a class="btn plain" href="sao-luu.html">Bản sao lưu</a>
-    <button class="btn plain" id="voice" type="button" hidden></button>
-    <button class="btn plain" id="openEntry" type="button" hidden></button>
-    <button class="btn" id="resetAll" type="button" hidden>Kết thúc buổi</button>
-  </div>
+  <div class="foot"></div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -181,6 +184,18 @@ $("toastAction").addEventListener("click", () => {
   toastRun = null;
   $("toast").classList.remove("show");
   run?.();
+});
+
+/* ----- MENU CHỨC NĂNG ----- */
+function setMenu(open) {
+  $("menu").hidden = !open;
+  $("menuButton").setAttribute("aria-expanded", open);
+}
+$("menuButton").addEventListener("click", () => setMenu($("menu").hidden));
+$("menu").addEventListener("click", e => { if (e.target.closest("button, a")) setMenu(false); });
+document.addEventListener("click", e => { if (!e.target.closest("#menu, #menuButton")) setMenu(false); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("menu").hidden) { setMenu(false); $("menuButton").focus(); }
 });
 
 /* withBackup: thêm đường dẫn tới bản sao lưu, dùng khi không tải được bảng điểm */
@@ -1440,7 +1455,7 @@ async function start() {
     $("openSetup").hidden = $("logout").hidden = !isAdmin;
     $("entry").hidden = !isAdmin && !openEntry;
     $("login").hidden = isAdmin;
-    $("openEntry").hidden = !isAdmin;
+    $("openEntry").hidden = $("adminGroup").hidden = !isAdmin;
     $("openEntry").textContent = `Người xem nhập điểm: ${openEntry ? "Bật" : "Tắt"}`;
     renderVoice();
     if (roundsVal === undefined) return;
