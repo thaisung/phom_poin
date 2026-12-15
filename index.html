@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=21">
+<link rel="stylesheet" href="upload/phom.css?v=22">
 </head>
 <body>
 
@@ -1085,10 +1085,11 @@ const monthParts = new Intl.DateTimeFormat("en-GB", { ...VN, month: "2-digit", y
 const monthFormat = { format: time => monthParts.format(time) }; // ví dụ 12/2026
 const shortDay = new Intl.DateTimeFormat("vi-VN", { ...VN, weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
-function renderSessions(list) {
-  const sessions = list
-    .filter(s => Array.isArray(s?.players) && s.players.length && Number(s.end))
-    .map(s => ({ ...s, players: [...s.players].sort((a, b) => b.total - a.total) }))
+/* entries: [mã buổi, dữ liệu]. onDelete có thì hiện nút Xoá (chỉ admin). */
+function renderSessions(entries, onDelete) {
+  const sessions = entries
+    .filter(([, s]) => Array.isArray(s?.players) && s.players.length && Number(s.end))
+    .map(([key, s]) => ({ ...s, key, players: [...s.players].sort((a, b) => b.total - a.total) }))
     .sort((a, b) => b.end - a.end);
   const month = monthFormat.format(Date.now());
   const tally = {};
@@ -1108,6 +1109,13 @@ function renderSessions(list) {
       el("span", "", s.players.map(p => `${String(p.name).slice(0, 14)} ${signed(Number(p.total) || 0)}`).join(" · ")),
       el("span", "when", s.players.filter(p => p.u).map(p => `${p.name} ù ${p.u}`).join(", ") || "Không ai ù")
     );
+    if (onDelete) {
+      const remove = el("button", "remove", "Xoá");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Xoá buổi ${shortDay.format(s.end)}, ${Number(s.count) || 0} ván`);
+      remove.onclick = () => onDelete(s);
+      li.append(remove);
+    }
     return li;
   }));
 }
@@ -1491,16 +1499,39 @@ async function start() {
     $("stats").showModal();
     drawChart($("chart"), current.chrono, current.stats);
     renderRecords(current.stats);
+    loadSessions();
+  });
+
+  async function loadSessions() {
     $("sessionList").replaceChildren();
     $("monthNote").textContent = "Đang tải…";
     try {
       const snap = await get(query(ref(db, "sessions"), limitToLast(60)));
-      renderSessions(Object.values(snap.val() || {}));
+      renderSessions(Object.entries(snap.val() || {}), isAdmin ? deleteSession : null);
     } catch (err) {
       console.error(err);
       $("monthNote").textContent = "Không tải được các buổi trước, kiểm tra mạng rồi mở lại.";
     }
-  });
+  }
+
+  /* Admin xoá một buổi đã lưu (cả kết quả lẫn các ván của buổi đó) */
+  async function deleteSession(s) {
+    const ok = await ask({
+      title: "Xoá buổi này?",
+      text: `${shortDay.format(s.end)}, ${Number(s.count) || 0} ván: ${s.players.map(p => `${p.name} ${signed(Number(p.total) || 0)}`).join(", ")}. Xoá rồi không lấy lại được.`,
+      ok: "Xoá buổi",
+      need: "password"
+    });
+    if (!ok) return;
+    try {
+      await update(ref(db), { [`sessions/${s.key}`]: null, [`sessionRounds/${s.key}`]: null });
+      toast("Đã xoá buổi chơi");
+      loadSessions();
+    } catch (err) {
+      console.error(err);
+      toast("Không xoá được, kiểm tra mạng hoặc quyền.");
+    }
+  }
 
   // Chờ có cả danh sách người chơi lẫn điểm rồi mới vẽ, để không nháy tên và ảnh mặc định.
   let roundsVal, playersReady = false;
