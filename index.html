@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=28">
+<link rel="stylesheet" href="upload/phom.css?v=29">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
         <button class="item" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
         <button class="item" id="openMusic" type="button" hidden>Nhạc</button>
         <button class="item" id="openTroll" type="button" hidden>Loa troll</button>
+        <button class="item" id="openVoice" type="button">Giọng đọc</button>
         <a class="item" id="backupLink" href="sao-luu.html">Bản sao lưu</a>
         <button class="item" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
         <p class="group" id="adminGroup" hidden>Admin</p>
@@ -176,6 +177,22 @@
   </form>
   <p class="hint" id="trollNote" role="status">Chạm vào một câu để loa đọc to. Đang phát nhạc thì nhạc tạm dừng, đọc xong chạy tiếp.</p>
   <ul class="trolls" id="trollList"></ul>
+</dialog>
+<dialog id="voiceDlg" aria-labelledby="voiceTitle">
+  <button class="close" id="voiceClose" type="button" aria-label="Đóng">×</button>
+  <h2 id="voiceTitle">Giọng đọc</h2>
+  <p class="hint" id="voiceNote"></p>
+  <label id="voicePickRow">Giọng<select id="voicePick"></select></label>
+  <div class="presets" id="voicePresets" role="group" aria-label="Kiểu giọng có sẵn">
+    <button type="button" data-rate="1" data-pitch="1">Bình thường</button>
+    <button type="button" data-rate="0.9" data-pitch="0.6">Trầm</button>
+    <button type="button" data-rate="1.1" data-pitch="1.8">Chip-mụn</button>
+    <button type="button" data-rate="1.45" data-pitch="1.1">Nói nhanh</button>
+    <button type="button" data-rate="0.7" data-pitch="0.9">Nói chậm</button>
+  </div>
+  <label class="slider">Tốc độ <output id="rateOut"></output><input type="range" id="voiceRate" min="0.5" max="2" step="0.05"></label>
+  <label class="slider">Độ cao <output id="pitchOut"></output><input type="range" id="voicePitch" min="0.3" max="2" step="0.05"></label>
+  <button class="btn solid" id="voiceTry" type="button">Nghe thử</button>
 </dialog>
 <div class="mini" id="mini" hidden>
   <button type="button" id="miniPlay" aria-label="Phát">▶&#xFE0E;</button>
@@ -622,7 +639,12 @@ const synth = window.speechSynthesis;
 let voiceShared = true;
 let saveVoice = () => {}; // gán trong start() khi đã nối được database
 const voiceOn = () => isAdmin && canSpeak() && voiceShared;
-const vietVoice = () => synth?.getVoices().find(v => /^vi\b|^vi_/i.test(v.lang));
+const vietVoices = () => (synth?.getVoices() || []).filter(v => /^vi\b|^vi_/i.test(v.lang));
+/* Mỗi máy tự chọn giọng, tốc độ và độ cao (lưu trong trình duyệt). Chỉ dùng giọng có sẵn trên máy. */
+const voicePref = (() => {
+  try { return JSON.parse(localStorage.getItem("phom-voice-pref")) || {}; } catch { return {}; }
+})();
+const vietVoice = () => vietVoices().find(v => v.voiceURI === voicePref.uri) || vietVoices()[0];
 // Danh sách giọng rỗng nghĩa là máy chưa kịp tải hoặc không liệt kê, khi đó vẫn thử đọc.
 const canSpeak = () => Boolean(synth) && (Boolean(vietVoice()) || !synth.getVoices().length);
 let lastLine = ""; // câu đọc của ván mới nhất, dùng cho nút "Đọc lại"
@@ -637,6 +659,8 @@ function speak(text, { pauseMusic = false } = {}) {
   const line = new SpeechSynthesisUtterance(text);
   line.lang = "vi-VN";
   line.voice = vietVoice() || null;
+  line.rate = Number(voicePref.rate) || 1;
+  line.pitch = Number(voicePref.pitch) || 1;
   if (pauseMusic && songUrl && !audio.paused) {
     audio.pause();
     musicPausedBySpeech = true;
@@ -1627,6 +1651,52 @@ if ("mediaSession" in navigator) {
   navigator.mediaSession.setActionHandler("previoustrack", () => stepSong(-1));
 }
 applyVolume();
+
+/* ----- CHỌN GIỌNG ĐỌC ----- */
+function saveVoicePref() {
+  try { localStorage.setItem("phom-voice-pref", JSON.stringify(voicePref)); } catch { /* bỏ qua */ }
+}
+function renderVoicePicker() {
+  const list = vietVoices();
+  const chosen = vietVoice();
+  $("voicePick").replaceChildren(...list.map(v => {
+    const option = el("option", "", v.name.replace(/^Microsoft |^Google /, "").replace(/ - Vietnamese.*| Online \(Natural\)/g, "").trim() || v.name);
+    option.value = v.voiceURI;
+    option.selected = v === chosen;
+    return option;
+  }));
+  $("voicePickRow").hidden = list.length < 2;
+  $("voiceNote").textContent = !synth ? "Trình duyệt này không đọc được, hãy mở bằng Safari hoặc Chrome."
+    : !list.length ? "Máy này chưa có giọng tiếng Việt. Trên máy tính, mở trang bằng Edge sẽ có giọng nam và nữ."
+    : list.length === 1 ? `Máy này có 1 giọng tiếng Việt (${list[0].name.split(/[ (-]/)[0]}). Vẫn đổi được tốc độ và độ cao bên dưới.`
+    : `Máy này có ${list.length} giọng tiếng Việt. Chọn giọng rồi bấm Nghe thử.`;
+  const rate = Number(voicePref.rate) || 1, pitch = Number(voicePref.pitch) || 1;
+  $("voiceRate").value = rate;
+  $("voicePitch").value = pitch;
+  $("rateOut").textContent = `${rate.toFixed(2).replace(".", ",")}×`;
+  $("pitchOut").textContent = `${pitch.toFixed(2).replace(".", ",")}×`;
+  $("voicePresets").querySelectorAll("button").forEach(b =>
+    b.setAttribute("aria-pressed", Number(b.dataset.rate) === rate && Number(b.dataset.pitch) === pitch));
+}
+const tryVoice = () => canSpeak() ? speak("Xin chào, đây là giọng đọc bảng điểm Phỏm.") : noVoice();
+$("openVoice").addEventListener("click", () => { renderVoicePicker(); $("voiceDlg").showModal(); });
+$("voiceClose").addEventListener("click", () => $("voiceDlg").close());
+$("voicePick").addEventListener("change", () => { voicePref.uri = $("voicePick").value; saveVoicePref(); tryVoice(); });
+$("voicePresets").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  voicePref.rate = Number(b.dataset.rate);
+  voicePref.pitch = Number(b.dataset.pitch);
+  saveVoicePref();
+  renderVoicePicker();
+  tryVoice();
+});
+for (const [id, key] of [["voiceRate", "rate"], ["voicePitch", "pitch"]]) {
+  $(id).addEventListener("input", () => { voicePref[key] = Number($(id).value); saveVoicePref(); renderVoicePicker(); });
+  $(id).addEventListener("change", tryVoice);
+}
+$("voiceTry").addEventListener("click", tryVoice);
+synth?.addEventListener?.("voiceschanged", () => { if ($("voiceDlg").open) renderVoicePicker(); });
 
 /* ----- LOA TROLL ----- */
 /* Câu troll lưu ở troll/<mã>. Ai cũng thêm được, chỉ admin xoá. Chạm vào câu thì máy đó đọc to.

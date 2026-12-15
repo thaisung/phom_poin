@@ -60,6 +60,7 @@ h1 { flex: 1 0 100%; margin: 0; font: 400 clamp(25px, 7vw, 38px)/1.2 var(--displ
 #openStats { --tone: #235a9f; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20v-8M12 20V5M19 20v-5M3 20h18'/%3E%3C/svg%3E"); }
 #openShare { --tone: #7b3fb5; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='m8.6 13.5 6.8 4M15.4 6.5l-6.8 4'/%3E%3C/svg%3E"); }
 #openMusic { --tone: #c93a72; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E"); }
+#openVoice { --tone: #5b4bb0; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E"); }
 #openTroll { --tone: #d9700f; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h3l10-5v16L7 15H4z'/%3E%3Cpath d='m7 15 1.5 5h3L10 16'/%3E%3C/svg%3E"); }
 #backupLink { --tone: #14643c; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='5' rx='1'/%3E%3Cpath d='M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4'/%3E%3C/svg%3E"); }
 #openLog { --tone: #0f7c8a; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='m21 17-5-5-9 8'/%3E%3C/svg%3E"); }
@@ -342,6 +343,18 @@ dialog label.upload { display: flex; justify-content: center; align-items: cente
 .fav { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; color: #8d7b76; background: none; font-size: 24px; line-height: 1; }
 .fav:hover { background: #f3e7cf; }
 .fav.on { color: #d98e00; }
+
+/* Giọng đọc */
+#voiceDlg { width: min(420px, calc(100vw - 24px)); }
+#voiceDlg h2 { padding-right: 44px; }
+dialog select { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 0 10px; border: 2px solid #8d6f67; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.presets button { min-height: 40px; padding: 0 12px; border: 2px solid #5b4bb0; border-radius: 99px; color: #4a3c99; background: #fff; font-size: 14px; font-weight: 700; }
+.presets [aria-pressed="true"] { color: #fff; background: #5b4bb0; }
+dialog label.slider { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-bottom: 8px; }
+.slider input { grid-column: 1 / -1; }
+.slider output { color: var(--muted); font-variant-numeric: tabular-nums; }
+#voiceTry { width: 100%; margin-top: 6px; }
 
 /* Chia sẻ */
 #share { width: min(420px, calc(100vw - 24px)); }
