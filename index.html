@@ -458,7 +458,8 @@ function speak(text) {
 const spoken = n => `${n < 0 ? "âm " : ""}${String(Math.abs(n)).replace(".", " phẩy ")}`;
 
 /* Ví dụ: Kết thúc ván 5. Thái ù đền, Trường phải đền. Thiệm 0 điểm, Thái cộng 8, Trường trừ 3.
-   Điểm hiện tại: Thái 20, hạng nhất. Thiệm 5, hạng nhì. Trường âm 10, hạng bét. */
+   Điểm hiện tại: Thái 20, hạng nhất. Thiệm 5, hạng nhì. Trường âm 10, hạng bét.
+   Thái hơn Trường 30 điểm. Thiệm hơn Trường 15 điểm. */
 function roundLine(scores, no, totals) {
   const type = roundType(scores);
   const names = test => players.filter((_, i) => scores[i] !== null && test(scores[i])).map(p => p.name).join(" và ");
@@ -473,12 +474,18 @@ function roundLine(scores, no, totals) {
     const rank = rankOf(totals[i], shown);
     return `${players[i].name} ${spoken(totals[i])}${rank ? `, hạng ${RANK_NAMES[rank].toLowerCase()}` : ""}.`;
   });
+  // Từng người, từ cao xuống thấp, hơn người bét bao nhiêu điểm.
+  const lowest = Math.min(...shown);
+  const last = seats.filter(i => totals[i] === lowest).map(i => players[i].name).join(" và ");
+  const ahead = [...seats].sort((a, b) => totals[b] - totals[a]).filter(i => totals[i] > lowest)
+    .map(i => `${players[i].name} hơn ${last} ${spoken(tidy(totals[i] - lowest))} điểm.`);
   return [
     `Kết thúc ván ${no}.`,
     type && `${names(type.isWinner)} ${type.name.toLowerCase()}${payer ? `, ${payer} phải đền` : ""}.`,
     gained.length && `${gained.join(", ")}.`,
     `Điểm hiện tại: ${standing.join(" ")}`,
-    new Set(shown).size === 1 && "Tất cả đang hoà."
+    new Set(shown).size === 1 && "Tất cả đang hoà.",
+    ...ahead
   ].filter(Boolean).join(" ");
 }
 
