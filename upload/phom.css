@@ -197,6 +197,69 @@ dialog .hint { margin-top: 12px; font-size: 14px; color: var(--muted); }
   transition: opacity .2s, visibility .2s;
 }
 .toast.show { opacity: 1; visibility: visible; }
+.toast { display: flex; align-items: center; gap: 14px; }
+#toastAction { min-height: 40px; padding: 0 14px; border: 2px solid var(--gold); border-radius: 8px; color: var(--gold); background: transparent; font-weight: 700; }
+
+/* Danh hiệu và chuỗi trên lá bài */
+.tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; }
+.tags li { padding: 1px 8px; border-radius: 99px; color: #fff; background: var(--ink); font-size: 12px; font-weight: 700; line-height: 1.6; text-align: center; }
+.tags .hot { background: #b3410e; }
+.tags .cold { background: #4f4a57; }
+
+/* Sửa ván */
+.round-fields { display: grid; gap: 10px; margin-bottom: 14px; }
+.round-fields .field { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 10px; padding: 0; }
+dialog .round-fields label { margin: 0; text-align: left; font-size: 16px; }
+dialog .round-fields .box input { display: block; height: auto; margin: 0; padding: 0 2px; border: 0; border-radius: 0; }
+.actions.three { grid-template-columns: repeat(3, 1fr); }
+.actions.three .btn { padding-inline: 4px; white-space: nowrap; font-size: 15px; }
+
+/* Thống kê */
+#stats { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+#stats h3 { margin: 20px 0 4px; font-size: 17px; }
+#stats .hint { margin: 0 0 8px; }
+#stats > .btn { width: 100%; margin-top: 10px; }
+.chart { position: relative; margin: 6px 0 2px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg:focus-visible { outline-offset: 4px; }
+.chart .grid { stroke: var(--line); }
+.chart .zero { stroke: #b39b7c; }
+.chart .tick { fill: var(--muted); font-size: 12px; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .end { fill: var(--ink); font-size: 13px; font-weight: 700; }
+.chart .dot { stroke: var(--paper); stroke-width: 2; }
+.chart .guide { stroke: var(--ink); stroke-dasharray: 3 3; }
+.chart .hit { fill: transparent; cursor: crosshair; }
+.tip { position: absolute; top: 0; min-width: 130px; padding: 6px 10px; border-radius: 8px; color: #fff; background: var(--ink); font-size: 13px; line-height: 1.5; pointer-events: none; }
+.tip b { display: block; }
+.tip span { display: flex; align-items: center; gap: 6px; }
+.tip i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.tip em { flex: 1; font-style: normal; }
+.records { margin: 0; }
+.records div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.records dt { color: var(--muted); }
+.records dd { margin: 0; font-weight: 700; text-align: right; }
+.sessions { max-height: none; }
+.sessions li { display: block; }
+
+/* Chia sẻ */
+#share { width: min(420px, calc(100vw - 24px)); }
+#shareImg { display: block; width: 100%; height: auto; margin: 8px 0 12px; border-radius: 8px; }
+
+/* Pháo giấy khi ù */
+.confetti { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -50px; width: 10px; height: 16px; color: var(--c); font: normal var(--s)/1 "Segoe UI Symbol", "Noto Sans Symbols 2", serif; animation: fall var(--d) cubic-bezier(.25, .6, .45, 1) var(--w) forwards; }
+.confetti i:empty { border-radius: 2px; background: var(--c); }
+.confetti i:not(:empty) { width: auto; height: auto; }
+@keyframes fall { to { transform: translate(var(--x), calc(100vh + 100px)) rotate(var(--r)); } }
+.burst { position: absolute; left: 50%; top: 40%; color: var(--gold); font: 400 clamp(64px, 20vw, 140px)/1 var(--display); white-space: nowrap; -webkit-text-stroke: 4px var(--red-deep); paint-order: stroke fill; text-shadow: 0 8px 0 var(--red-deep); opacity: 0; transform: translate(-50%, -50%); animation: burst 2.4s ease-out forwards; }
+@keyframes burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -62%); }
+}
 
 @media (min-width: 600px) {
   .wrap { padding-inline: 20px; }

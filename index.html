@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="upload/phom.css?v=15">
+<link rel="stylesheet" href="upload/phom.css?v=16">
 </head>
 <body>
 
@@ -42,7 +42,13 @@
     <p class="note" id="note">Đang tải điểm…</p>
   </section>
 
-  <div class="foot"><button class="btn plain" id="voice" type="button" hidden></button><button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button><button class="btn" id="resetAll" type="button" hidden>Xoá hết, chơi lại từ đầu</button></div>
+  <div class="foot">
+    <button class="btn plain" id="openStats" type="button" disabled>Thống kê</button>
+    <button class="btn plain" id="openShare" type="button" disabled>Chia sẻ kết quả</button>
+    <button class="btn plain" id="openLog" type="button" disabled>Lịch sử đổi ảnh</button>
+    <button class="btn plain" id="voice" type="button" hidden></button>
+    <button class="btn" id="resetAll" type="button" hidden>Kết thúc buổi</button>
+  </div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
@@ -83,7 +89,42 @@
   <ul class="log" id="logList"></ul>
   <button class="btn plain" id="logClose" type="button">Đóng</button>
 </dialog>
-<div class="toast" id="toast" role="status"></div>
+<dialog id="roundDlg" aria-labelledby="roundTitle">
+  <form id="roundForm" novalidate autocomplete="off">
+    <h2 id="roundTitle"></h2>
+    <p class="hint" id="roundWhen"></p>
+    <div class="round-fields" id="roundFields"></div>
+    <label>Mật khẩu admin<input id="roundPwd" type="password" autocomplete="current-password"></label>
+    <p class="err" id="roundErr" role="alert" hidden></p>
+    <div class="actions three">
+      <button class="btn" id="roundDelete" type="button">Xoá ván</button>
+      <button class="btn plain" id="roundCancel" type="button">Huỷ</button>
+      <button class="btn solid" id="roundSave">Lưu</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="stats" aria-labelledby="statsTitle">
+  <h2 id="statsTitle">Thống kê buổi này</h2>
+  <p class="hint" id="chartNote">Điểm cộng dồn sau từng ván. Chạm vào biểu đồ để xem từng ván.</p>
+  <div class="chart" id="chart"></div>
+  <h3>Thành tích</h3>
+  <p class="hint">Thắng là điểm cao nhất ván, bét là điểm thấp nhất ván.</p>
+  <dl class="records" id="records"></dl>
+  <h3>Các buổi trước</h3>
+  <p class="hint" id="monthNote" role="status"></p>
+  <ul class="log sessions" id="sessionList"></ul>
+  <button class="btn plain" id="statsClose" type="button">Đóng</button>
+</dialog>
+<dialog id="share" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Chia sẻ kết quả</h2>
+  <img id="shareImg" alt="Ảnh bảng xếp hạng" hidden>
+  <p class="hint" id="shareNote" role="status"></p>
+  <div class="actions">
+    <button class="btn plain" id="shareClose" type="button">Đóng</button>
+    <button class="btn solid" id="shareSend" type="button" disabled>Gửi ảnh</button>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
 
 <script type="module">
 /* ----- CẤU HÌNH ----- */
@@ -122,13 +163,23 @@ function el(tag, className, text) {
   return node;
 }
 
-let toastTimer;
-function toast(message) {
-  $("toast").textContent = message;
+/* Thông báo nhỏ ở cuối màn hình. action = { label, run } thêm một nút, ví dụ "Hoàn tác". */
+let toastTimer, toastRun = null;
+function toast(message, action) {
+  $("toastText").textContent = message;
+  $("toastAction").hidden = !action;
+  if (action) $("toastAction").textContent = action.label;
+  toastRun = action?.run || null;
   $("toast").classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), action ? 10000 : 2800);
 }
+$("toastAction").addEventListener("click", () => {
+  const run = toastRun;
+  toastRun = null;
+  $("toast").classList.remove("show");
+  run?.();
+});
 
 function setStatus(message) {
   $("status").textContent = message;
@@ -214,6 +265,24 @@ function parseScore(raw) {
   return /^[+-]?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
 }
 
+/* Ô nhập điểm có nút ± (bàn phím số trên iPhone không có dấu trừ) */
+function scoreBox() {
+  const box = el("div", "box");
+  const sign = el("button", "", "±");
+  const input = el("input");
+  input.inputMode = "decimal";
+  input.placeholder = "0";
+  sign.type = "button";
+  sign.onclick = () => {
+    const v = input.value.trim();
+    input.value = /^[-−]/.test(v) ? v.slice(1) : "-" + v.replace(/^\+/, "");
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  };
+  box.append(sign, input);
+  return { box, sign, input };
+}
+
 /* ----- GHẾ NGỒI: lá bài và ô nhập của từng người ----- */
 let players = DEFAULT_PLAYERS;
 const activeSeats = () => [0, 1, 2, 3].filter(i => players[i].active);
@@ -254,9 +323,11 @@ const cards = SUITS.map((suit, i) => {
   photo.append(img);
   const total = el("div", "total");
   total.append(el("strong", "", "–"), el("span", "", "\u00A0"));
+  const tags = el("ul", "tags");
+  tags.setAttribute("aria-label", "Danh hiệu");
   const wins = el("ul", "wins");
   wins.setAttribute("aria-label", "Số lần ù");
-  card.append(h2, photo, file, total, el("ul", "gaps"), wins);
+  card.append(h2, photo, file, total, tags, el("ul", "gaps"), wins);
   $("players").append(card);
   return card;
 });
@@ -264,20 +335,8 @@ const cards = SUITS.map((suit, i) => {
 const fields = SUITS.map((_, i) => {
   const field = el("div", "field");
   const label = el("label");
-  const box = el("div", "box");
-  const sign = el("button", "", "±");
-  const input = el("input");
+  const { box, sign, input } = scoreBox();
   label.htmlFor = input.id = `s${i + 1}`;
-  input.inputMode = "decimal";
-  input.placeholder = "0";
-  sign.type = "button";
-  // Bàn phím số trên iPhone không có dấu trừ nên cần nút đổi dấu.
-  sign.onclick = () => {
-    const v = input.value.trim();
-    input.value = /^[-−]/.test(v) ? v.slice(1) : "-" + v.replace(/^\+/, "");
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  };
   input.addEventListener("keydown", e => {
     const next = activeSeats().find(j => j > i);
     if (e.key === "Enter" && !e.isComposing && next !== undefined) {
@@ -285,7 +344,6 @@ const fields = SUITS.map((_, i) => {
       fields[next].input.focus();
     }
   });
-  box.append(sign, input);
   field.append(label, box);
   $("addScore").before(field);
   return { field, label, sign, input };
@@ -460,7 +518,15 @@ const spoken = n => `${n < 0 ? "âm " : ""}${String(Math.abs(n)).replace(".", " 
 /* Ví dụ: Kết thúc ván 5. Thái ù đền, Trường phải đền. Thiệm 0 điểm, Thái cộng 8, Trường trừ 3.
    Điểm hiện tại: Thái 20, hạng nhất. Thiệm 5, hạng nhì. Trường âm 10, hạng bét.
    Thái hơn Trường 30 điểm. Thiệm hơn Trường 15 điểm. */
-function roundLine(scores, no, totals) {
+// Chọn câu theo mã ván, để bấm "Đọc lại" vẫn ra đúng câu đã đọc.
+function pickFor(key, list) {
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return list[h % list.length];
+}
+
+function roundLine({ key, scores }, no, stats) {
+  const totals = stats.seat.map(s => s.total);
   const type = roundType(scores);
   const names = test => players.filter((_, i) => scores[i] !== null && test(scores[i])).map(p => p.name).join(" và ");
   const payer = type ? names(type.isPayer) : "";
@@ -479,13 +545,37 @@ function roundLine(scores, no, totals) {
   const last = seats.filter(i => totals[i] === lowest).map(i => players[i].name).join(" và ");
   const ahead = [...seats].sort((a, b) => totals[b] - totals[a]).filter(i => totals[i] > lowest)
     .map(i => `${players[i].name} hơn ${last} ${spoken(tidy(totals[i] - lowest))} điểm.`);
+
+  // Câu trêu khi ù, người vừa lên đầu hoặc xuống bét, và chuỗi thắng/thua.
+  const winner = type ? names(type.isWinner) : "";
+  const cheer = !type ? "" : payer
+    ? pickFor(key, [`${payer} lại phải đền rồi!`, `Thương ${payer} quá!`, `${payer} ơi, đền đi chứ!`, `${winner} ù đền, đẹp quá!`])
+    : pickFor(key, [`${winner} ù đẹp quá!`, `Chúc mừng ${winner}!`, `${winner} đang lên tay!`]);
+  const news = [];
+  if (no > 1) {
+    const before = totals.map((t, i) => tidy(t - (scores[i] || 0)));
+    const alone = (list, pick) => {
+      const v = pick(...seats.map(i => list[i]));
+      const who = seats.filter(i => list[i] === v);
+      return who.length === 1 ? who[0] : -1;
+    };
+    const lead = alone(totals, Math.max), bottom = alone(totals, Math.min);
+    if (lead >= 0 && lead !== alone(before, Math.max)) news.push(`${players[lead].name} vừa vượt lên dẫn đầu!`);
+    if (bottom >= 0 && bottom !== alone(before, Math.min)) news.push(`${players[bottom].name} vừa tụt xuống bét.`);
+  }
+  seats.forEach(i => {
+    const streak = streakText(stats.seat[i]);
+    if (streak && scores[i] !== null) news.push(`${players[i].name} ${streak.toLowerCase()}!`);
+  });
   return [
     `Kết thúc ván ${no}.`,
-    type && `${names(type.isWinner)} ${type.name.toLowerCase()}${payer ? `, ${payer} phải đền` : ""}.`,
+    type && `${winner} ${type.name.toLowerCase()}${payer ? `, ${payer} phải đền` : ""}.`,
+    cheer,
     gained.length && `${gained.join(", ")}.`,
     `Điểm hiện tại: ${standing.join(" ")}`,
     new Set(shown).size === 1 && "Tất cả đang hoà.",
-    ...ahead
+    ...ahead,
+    ...news
   ].filter(Boolean).join(" ");
 }
 
@@ -553,29 +643,122 @@ function renderTotals(totals, hasRounds) {
   });
 }
 
-/* Tổng hợp số lần ù và đền của từng người, hiện trên lá bài */
-function renderWins(rounds) {
-  cards.forEach((card, i) => {
-    let normal = 0, paid = 0, pays = 0;
-    rounds.forEach(({ scores }) => {
-      const type = roundType(scores);
-      if (type?.isPayer(scores[i])) pays++;
-      if (type?.isWinner(scores[i])) type.className === "u-den" ? paid++ : normal++;
+/* ----- THỐNG KÊ ----- */
+/* Đi qua các ván từ cũ đến mới. Thắng = điểm cao nhất ván (lớn hơn 0), bét = điểm thấp nhất ván (nhỏ hơn 0).
+   Người không chơi ván nào thì ván đó không tính vào chuỗi của người đó. */
+function analyze(chrono) {
+  const seat = [0, 1, 2, 3].map(() => ({
+    total: 0, path: [0], played: [], u: 0, uDen: 0, pays: 0,
+    win: 0, lose: 0, uRun: 0, bestWin: 0, bestLose: 0
+  }));
+  let best = null, worst = null;
+  chrono.forEach((round, k) => {
+    const type = roundType(round.scores);
+    const inRound = round.scores.filter(n => n !== null);
+    const hi = Math.max(...inRound), lo = Math.min(...inRound);
+    round.scores.forEach((n, i) => {
+      const s = seat[i];
+      if (n !== null) {
+        s.total = tidy(s.total + n);
+        s.played.push(n);
+        s.win = n === hi && n > 0 ? s.win + 1 : 0;
+        s.lose = n === lo && n < 0 ? s.lose + 1 : 0;
+        s.bestWin = Math.max(s.bestWin, s.win);
+        s.bestLose = Math.max(s.bestLose, s.lose);
+        const won = Boolean(type?.isWinner(n));
+        s.uRun = won ? s.uRun + 1 : 0;
+        if (won) type.className === "u-den" ? s.uDen++ : s.u++;
+        if (type?.isPayer(n)) s.pays++;
+        if (!best || n > best.n) best = { n, i, no: k + 1 };
+        if (!worst || n < worst.n) worst = { n, i, no: k + 1 };
+      }
+      s.path.push(s.total);
     });
-    const rows = [["Tổng ù", normal + paid], ["Ù thường", normal], ["Ù đền", paid], ["Phải đền", pays]];
+  });
+  return { seat, best, worst };
+}
+
+/* Chuỗi đang diễn ra, ví dụ "Ù 2 ván liền" */
+function streakText(s) {
+  if (s.uRun >= 2) return `Ù ${s.uRun} ván liền`;
+  if (s.win >= 3) return `Thắng ${s.win} ván liền`;
+  if (s.lose >= 3) return `Bét ${s.lose} ván liền`;
+  return "";
+}
+
+/* Danh hiệu cả buổi: chỉ trao khi có đúng một người đứng đầu */
+function titlesFor(stats, seats, count) {
+  const titles = [[], [], [], []];
+  const crown = (label, score, min) => {
+    const values = seats.map(i => score(stats.seat[i]));
+    const top = Math.max(...values);
+    if (top >= min && values.filter(v => v === top).length === 1) titles[seats[values.indexOf(top)]].push(label);
+  };
+  crown("Vua ù", s => s.u + s.uDen, 2);
+  crown("Chuyên đền", s => s.pays, 2);
+  if (count >= 5) {
+    // Ổn định: điểm từng ván ít dao động nhất
+    const spread = list => {
+      const mean = list.reduce((a, b) => a + b, 0) / list.length;
+      return Math.sqrt(list.reduce((a, b) => a + (b - mean) ** 2, 0) / list.length);
+    };
+    crown("Ổn định", s => s.played.length >= 5 ? -spread(s.played) : -Infinity, -Infinity);
+  }
+  return titles;
+}
+
+/* Tổng hợp số lần ù và đền, danh hiệu và chuỗi, hiện trên lá bài */
+function renderWins(stats, count) {
+  const seats = activeSeats();
+  const titles = titlesFor(stats, seats, count);
+  cards.forEach((card, i) => {
+    const s = stats.seat[i];
+    const rows = [["Tổng ù", s.u + s.uDen], ["Ù thường", s.u], ["Ù đền", s.uDen], ["Phải đền", s.pays]];
     card.querySelector(".wins").replaceChildren(...rows.map(([label, n]) => {
       const li = el("li", label === "Phải đền" && n ? "pays" : "");
       li.append(el("span", "", label), el("b", "", n));
       return li;
     }));
+    const streak = streakText(s);
+    const tags = [
+      ...(streak ? [el("li", streak.startsWith("Bét") ? "cold" : "hot", streak)] : []),
+      ...titles[i].map(t => el("li", "", t))
+    ];
+    card.querySelector(".tags").replaceChildren(...tags);
+    card.querySelector(".tags").hidden = !tags.length;
   });
 }
 
-function render(val, onDelete) {
+/* Pháo giấy và lá bài rơi khi có người ù; ù đền thì nhiều hơn */
+function celebrate(big) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = el("div", "confetti");
+  box.setAttribute("aria-hidden", "true");
+  const colors = ["#a81c26", "#14643c", "#ffd769", "#ffb300", "#235a9f", "#fffdf7"];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  for (let k = 0; k < (big ? 90 : 45); k++) {
+    const suit = Math.random() < 0.4;
+    const bit = el("i", "", suit ? SUITS[k % 4] + "︎" : "");
+    bit.style.cssText = `left:${rand(0, 100)}%;--c:${suit ? (k % 2 ? "#a81c26" : "#2b1512") : colors[k % colors.length]};`
+      + `--s:${rand(18, 34)}px;--d:${rand(1.8, 3.2)}s;--w:${rand(0, 0.7)}s;--x:${rand(-90, 90)}px;--r:${rand(-540, 540)}deg`;
+    box.append(bit);
+  }
+  box.append(el("b", "burst", big ? "Ù đền!" : "Ù!"));
+  document.body.append(box);
+  setTimeout(() => box.remove(), 4200);
+}
+
+/* ----- HIỂN THỊ BẢNG ĐIỂM ----- */
+let current = { chrono: [], stats: analyze([]) }; // dùng cho thống kê, chia sẻ và kết thúc buổi
+
+function render(val, onRound) {
   const seats = activeSeats();
   const rounds = Object.entries(val || {})
     .map(([key, r]) => ({ key, time: r.time || 0, scores: [r.v1, r.v2, r.v3, r.v4].map(v => v == null ? null : Number(v) || 0) }))
     .sort((a, b) => b.time - a.time);
+  const chrono = [...rounds].reverse();
+  const stats = analyze(chrono);
+  current = { chrono, stats };
 
   const rows = rounds.map((r, i) => {
     const no = rounds.length - i;
@@ -597,8 +780,8 @@ function render(val, onDelete) {
     if (type) btn.append(el("span", "", type.name));
     if (isAdmin) {
       btn.type = "button";
-      btn.setAttribute("aria-label", `Xoá ván ${no}${type ? `, ${type.name}` : ""}`);
-      btn.onclick = () => onDelete(r, no);
+      btn.setAttribute("aria-label", `Sửa hoặc xoá ván ${no}${type ? `, ${type.name}` : ""}`);
+      btn.onclick = () => onRound(r, no);
     }
     const td = el("td");
     td.append(btn);
@@ -607,26 +790,341 @@ function render(val, onDelete) {
     return tr;
   });
   $("scoreBody").replaceChildren(...rows);
-  const totals = [0, 1, 2, 3].map(i => tidy(rounds.reduce((sum, r) => sum + r.scores[i], 0)));
+
   const newest = rounds[0];
-  lastLine = newest ? roundLine(newest.scores, rounds.length, totals) : "";
+  lastLine = newest ? roundLine(newest, rounds.length, stats) : "";
   $("replay").hidden = !newest;
   $("replay").textContent = `Đọc lại ván ${rounds.length}`;
-  // Chỉ tự đọc ván vừa nhập, không đọc ván cũ khi mở lại trang sau một lúc.
-  if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000 && voiceOn()) {
-    speak(lastLine);
+  // Chỉ đọc và bắn pháo cho ván vừa nhập, không làm lại khi mở trang sau một lúc.
+  if (knownKeys && newest && !knownKeys.has(newest.key) && Date.now() - newest.time < 120000) {
+    if (voiceOn()) speak(lastLine);
+    const type = roundType(newest.scores);
+    if (type) celebrate(type.className === "u-den");
   }
   knownKeys = new Set(rounds.map(r => r.key));
 
-  renderTotals(totals, rounds.length > 0);
-  renderWins(rounds);
+  renderTotals(stats.seat.map(s => s.total), rounds.length > 0);
+  renderWins(stats, rounds.length);
   $("count").textContent = rounds.length ? `, ${rounds.length} ván` : "";
   $("note").textContent = isAdmin
-    ? (rounds.length ? "Chạm vào số ván để xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.")
+    ? (rounds.length ? "Chạm vào số ván để sửa hoặc xoá ván đó." : "Chưa có ván nào. Nhập điểm ván đầu tiên ở trên.")
     : (rounds.length ? "" : "Chưa có ván nào.");
   $("note").hidden = !$("note").textContent;
   $("resetAll").hidden = !isAdmin || !rounds.length;
+  $("openStats").disabled = false;
+  $("openShare").disabled = !rounds.length;
 }
+
+/* ----- BIỂU ĐỒ ĐIỂM THEO VÁN ----- */
+// Màu cố định theo ghế (đã kiểm tra cho người mù màu); tên và điểm ghi ở cuối mỗi đường.
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"];
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function niceStep(raw) {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].map(m => m * power).find(step => step >= raw);
+}
+
+function drawChart(box, chrono, stats) {
+  const seats = [0, 1, 2, 3].filter(i => stats.seat[i].played.length);
+  box.replaceChildren();
+  $("chartNote").hidden = !chrono.length;
+  if (!chrono.length) return box.append(el("p", "hint", "Chưa có ván nào trong buổi này."));
+
+  const W = Math.max(280, box.clientWidth), H = 240, L = 40, R = 100, T = 12, B = 28;
+  const N = chrono.length;
+  const values = seats.flatMap(i => stats.seat[i].path);
+  let lo = Math.min(0, ...values), hi = Math.max(0, ...values);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const step = niceStep((hi - lo) / 4);
+  lo = Math.floor(lo / step) * step;
+  hi = Math.ceil(hi / step) * step;
+  const x = k => L + k / N * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+
+  const svg = document.createElementNS(SVG_NS, "svg");
+  const mk = (tag, attrs, parent = svg) => {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    parent.append(node);
+    return node;
+  };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("width", W);
+  svg.setAttribute("height", H);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Điểm cộng dồn sau từng ván: "
+    + seats.map(i => `${players[i].name} ${signed(stats.seat[i].total)}`).join(", "));
+
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    mk("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === 0 ? "zero" : "grid" });
+    mk("text", { x: L - 6, y: y(v) + 4, class: "tick", "text-anchor": "end" }).textContent = signed(tidy(v));
+  }
+  const every = Math.max(1, Math.ceil(N / 6));
+  for (let k = 0; k <= N; k++) {
+    if (k % every && k !== N) continue;
+    if (k !== N && N - k < every / 2) continue; // không để hai số chồng nhau ở cuối
+    mk("text", { x: x(k), y: H - 8, class: "tick", "text-anchor": "middle" }).textContent = k ? `Ván ${k}` : "0";
+  }
+  seats.forEach(i => {
+    mk("polyline", { points: stats.seat[i].path.map((v, k) => `${x(k)},${y(v)}`).join(" "), stroke: SERIES[i], class: "line" });
+  });
+
+  // Tên ở cuối đường, đẩy ra xa nhau nếu sát quá.
+  const ends = seats.map(i => ({ i, at: y(stats.seat[i].total) })).sort((a, b) => a.at - b.at);
+  ends.forEach((e, k) => { e.label = k ? Math.max(e.at, ends[k - 1].label + 16) : e.at; });
+  const overflow = ends.length ? ends.at(-1).label - (H - B) : 0;
+  if (overflow > 0) ends.forEach(e => { e.label -= overflow; });
+  ends.forEach(({ i, at, label }) => {
+    mk("circle", { cx: x(N), cy: at, r: 4, fill: SERIES[i], class: "dot" });
+    mk("text", { x: x(N) + 9, y: label + 4, class: "end" }).textContent = `${players[i].name} ${signed(stats.seat[i].total)}`;
+  });
+
+  // Chạm hoặc rê chuột: đường dọc và bảng nhỏ ghi điểm sau ván đó.
+  const guide = mk("line", { y1: T, y2: H - B, class: "guide", visibility: "hidden" });
+  const dots = mk("g", {});
+  mk("rect", { x: L, y: T, width: W - L - R, height: H - T - B, class: "hit" });
+  const tip = el("div", "tip");
+  tip.hidden = true;
+  let shown = -1;
+  const show = k => {
+    shown = k;
+    guide.setAttribute("x1", x(k));
+    guide.setAttribute("x2", x(k));
+    guide.setAttribute("visibility", "visible");
+    dots.replaceChildren();
+    seats.forEach(i => mk("circle", { cx: x(k), cy: y(stats.seat[i].path[k]), r: 5, fill: SERIES[i], class: "dot" }, dots));
+    tip.replaceChildren(el("b", "", k ? `Sau ván ${k}` : "Lúc bắt đầu"), ...[...seats]
+      .sort((a, b) => stats.seat[b].path[k] - stats.seat[a].path[k])
+      .map(i => {
+        const row = el("span");
+        const swatch = el("i");
+        swatch.style.setProperty("--c", SERIES[i]);
+        row.append(swatch, el("em", "", players[i].name), el("strong", "", signed(stats.seat[i].path[k])));
+        return row;
+      }));
+    tip.hidden = false;
+    const scale = svg.getBoundingClientRect().width / W || 1;
+    const left = x(k) * scale;
+    tip.style.left = `${left + tip.offsetWidth + 16 > box.clientWidth ? Math.max(0, left - tip.offsetWidth - 12) : left + 12}px`;
+  };
+  const hide = () => {
+    shown = -1;
+    guide.setAttribute("visibility", "hidden");
+    dots.replaceChildren();
+    tip.hidden = true;
+  };
+  svg.addEventListener("pointermove", e => {
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * W / rect.width;
+    if (px < L - 10 || px > W - R + 10) return hide();
+    show(Math.min(N, Math.max(0, Math.round((px - L) / (W - L - R) * N))));
+  });
+  svg.addEventListener("pointerdown", e => svg.dispatchEvent(new PointerEvent("pointermove", e)));
+  svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hide(); });
+  svg.tabIndex = 0;
+  svg.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    show(Math.min(N, Math.max(0, (shown < 0 ? N : shown) + (e.key === "ArrowRight" ? 1 : -1))));
+  });
+  svg.addEventListener("blur", hide);
+  box.append(svg, tip);
+}
+
+function renderRecords(stats) {
+  const seats = [0, 1, 2, 3].filter(i => stats.seat[i].played.length);
+  const name = i => players[i].name;
+  const most = (score, unit) => {
+    const top = Math.max(0, ...seats.map(i => score(stats.seat[i])));
+    return top ? `${seats.filter(i => score(stats.seat[i]) === top).map(name).join(", ")}: ${top} ${unit}` : "Chưa có";
+  };
+  const { best, worst } = stats;
+  const rows = [
+    ["Ván ăn nhiều nhất", best && best.n > 0 ? `${name(best.i)} ${signed(best.n)}, ván ${best.no}` : "Chưa có"],
+    ["Ván thua nặng nhất", worst && worst.n < 0 ? `${name(worst.i)} ${signed(worst.n)}, ván ${worst.no}` : "Chưa có"],
+    ["Ù nhiều nhất", most(s => s.u + s.uDen, "lần")],
+    ["Ù đền nhiều nhất", most(s => s.uDen, "lần")],
+    ["Phải đền nhiều nhất", most(s => s.pays, "lần")],
+    ["Thắng liền nhiều nhất", most(s => s.bestWin, "ván")],
+    ["Bét liền nhiều nhất", most(s => s.bestLose, "ván")]
+  ];
+  $("records").replaceChildren(...rows.map(([label, value]) => {
+    const row = el("div");
+    row.append(el("dt", "", label), el("dd", "", value));
+    return row;
+  }));
+}
+
+/* Các buổi đã kết thúc, và ai nhất nhiều buổi nhất trong tháng này */
+const monthParts = new Intl.DateTimeFormat("en-GB", { ...VN, month: "2-digit", year: "numeric" });
+const monthFormat = { format: time => monthParts.format(time) }; // ví dụ 12/2026
+const shortDay = new Intl.DateTimeFormat("vi-VN", { ...VN, weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+
+function renderSessions(list) {
+  const sessions = list
+    .filter(s => Array.isArray(s?.players) && s.players.length && Number(s.end))
+    .map(s => ({ ...s, players: [...s.players].sort((a, b) => b.total - a.total) }))
+    .sort((a, b) => b.end - a.end);
+  const month = monthFormat.format(Date.now());
+  const tally = {};
+  sessions.filter(s => monthFormat.format(s.end) === month).forEach(s => {
+    s.players.filter(p => p.total === s.players[0].total).forEach(p => { tally[p.name] = (tally[p.name] || 0) + 1; });
+  });
+  const ranking = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+  $("monthNote").textContent = !sessions.length
+    ? "Chưa có buổi nào. Admin bấm \"Kết thúc buổi\" ở cuối trang để lưu buổi đang chơi."
+    : ranking.length
+      ? `Tháng ${month}: ${ranking.map(([who, n]) => `${who} nhất ${n} buổi`).join(", ")}.`
+      : `Tháng ${month} chưa có buổi nào.`;
+  $("sessionList").replaceChildren(...sessions.map(s => {
+    const li = el("li");
+    li.append(
+      el("b", "", `${shortDay.format(s.end)}, ${Number(s.count) || 0} ván`),
+      el("span", "", s.players.map(p => `${String(p.name).slice(0, 14)} ${signed(Number(p.total) || 0)}`).join(" · ")),
+      el("span", "when", s.players.filter(p => p.u).map(p => `${p.name} ù ${p.u}`).join(", ") || "Không ai ù")
+    );
+    return li;
+  }));
+}
+
+/* ----- ẢNH CHIA SẺ ----- */
+function roundedRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+async function loadImage(src) {
+  const img = new Image();
+  img.src = src;
+  try { await img.decode(); return img; } catch { return null; }
+}
+
+async function makeShareImage({ chrono, stats }) {
+  await Promise.all(['72px "Alfa Slab One"', '700 44px "Be Vietnam Pro"', '400 30px "Be Vietnam Pro"']
+    .map(font => document.fonts.load(font).catch(() => {})));
+  const seats = activeSeats().filter(i => stats.seat[i].played.length);
+  const shown = seats.map(i => stats.seat[i].total);
+  const order = [...seats].sort((a, b) => stats.seat[b].total - stats.seat[a].total);
+  const photos = await Promise.all(order.map(i => loadImage(players[i].photo)));
+  const W = 1080, top = 260, rowH = 200, H = top + order.length * rowH + 80;
+  const canvas = el("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext("2d");
+  const display = size => `${size}px "Alfa Slab One", Georgia, serif`;
+  const text = (weight, size) => `${weight} ${size}px "Be Vietnam Pro", Arial, sans-serif`;
+
+  g.fillStyle = "#e8bd55";
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#dcae42";
+  for (let y = 5; y < H; y += 6) g.fillRect(0, y, W, 1);
+  g.fillStyle = "#a81c26";
+  g.fillRect(0, 0, W, 200);
+  g.fillStyle = "#ffd769";
+  g.fillRect(0, 200, W, 8);
+  g.fillStyle = "#14643c";
+  g.fillRect(0, 208, W, 14);
+  g.fillStyle = "#fff";
+  g.font = display(76);
+  g.fillText("Bảng điểm Phỏm", 56, 108);
+  g.font = text(600, 34);
+  g.fillText(`${dayFormat.format(Date.now())}, ${chrono.length} ván`, 58, 165);
+
+  const RANK_COLORS = { first: ["#14643c", "#fff"], second: ["#ffb300", "#2b1512"], third: ["#235a9f", "#fff"], last: ["#a81c26", "#fff"] };
+  order.forEach((i, k) => {
+    const s = stats.seat[i], y0 = top + k * rowH, rank = rankOf(s.total, shown);
+    const [fill, ink] = RANK_COLORS[rank] || ["#f1e4c8", "#2b1512"];
+    g.fillStyle = "#a97c20";
+    roundedRect(g, 40, y0 + 6, 1000, 176, 22);
+    g.fill();
+    g.fillStyle = "#fffdf7";
+    roundedRect(g, 40, y0, 1000, 176, 22);
+    g.fill();
+    g.save();
+    roundedRect(g, 62, y0 + 20, 136, 136, 16);
+    g.clip();
+    g.fillStyle = "#f1e4c8";
+    g.fillRect(62, y0 + 20, 136, 136);
+    if (photos[k]) {
+      const p = photos[k], side = Math.min(p.naturalWidth, p.naturalHeight);
+      g.drawImage(p, (p.naturalWidth - side) / 2, (p.naturalHeight - side) * 0.3, side, side, 62, y0 + 20, 136, 136);
+    }
+    g.restore();
+
+    g.fillStyle = "#2b1512";
+    g.font = text(700, 48);
+    g.fillText(players[i].name, 228, y0 + 78);
+    g.fillStyle = "#6d504a";
+    g.font = text(400, 30);
+    g.fillText(`Ù ${s.u + s.uDen} · Ù đền ${s.uDen} · Phải đền ${s.pays}`, 228, y0 + 128);
+
+    g.fillStyle = fill;
+    roundedRect(g, 790, y0 + 20, 226, 136, 16);
+    g.fill();
+    g.fillStyle = ink;
+    g.textAlign = "center";
+    const total = s.total < 0 ? `−${-s.total}` : String(s.total);
+    let size = 64;
+    g.font = display(size);
+    while (g.measureText(total).width > 200 && size > 30) g.font = display(size -= 4);
+    g.fillText(total, 903, y0 + 98);
+    g.font = text(700, 28);
+    g.fillText(RANK_NAMES[rank] || "Hoà", 903, y0 + 140);
+    g.textAlign = "left";
+  });
+  g.fillStyle = "#2b1512";
+  g.font = text(600, 28);
+  g.textAlign = "center";
+  g.fillText(`Cập nhật lúc ${clock(Date.now())}`, W / 2, H - 30);
+  return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+}
+
+let shareFile = null;
+$("openShare").addEventListener("click", async () => {
+  shareFile = null;
+  $("shareImg").hidden = true;
+  $("shareSend").disabled = true;
+  $("shareNote").textContent = "Đang tạo ảnh…";
+  $("share").showModal();
+  try {
+    const blob = await makeShareImage(current);
+    shareFile = new File([blob], `phom-${Date.now()}.png`, { type: "image/png" });
+    URL.revokeObjectURL($("shareImg").src);
+    $("shareImg").src = URL.createObjectURL(blob);
+    $("shareImg").hidden = false;
+    const canShare = Boolean(navigator.canShare?.({ files: [shareFile] }));
+    $("shareSend").textContent = canShare ? "Gửi ảnh" : "Tải ảnh";
+    $("shareSend").disabled = false;
+    $("shareNote").textContent = canShare
+      ? "Bấm Gửi ảnh để gửi qua Zalo, Messenger… Hoặc nhấn giữ ảnh để lưu."
+      : "Bấm Tải ảnh để lưu về máy rồi gửi lên nhóm.";
+  } catch (err) {
+    console.error(err);
+    $("shareNote").textContent = "Không tạo được ảnh, thử lại nhé.";
+  }
+});
+// Gửi ngay trong lần bấm, vì iPhone chỉ cho mở bảng chia sẻ khi người dùng vừa chạm.
+$("shareSend").addEventListener("click", () => {
+  if (!shareFile) return;
+  if (navigator.canShare?.({ files: [shareFile] })) {
+    navigator.share({ files: [shareFile], title: "Bảng điểm Phỏm" }).catch(err => {
+      if (err.name !== "AbortError") { console.error(err); toast("Không gửi được, nhấn giữ ảnh để lưu."); }
+    });
+    return;
+  }
+  const link = el("a");
+  link.href = $("shareImg").src;
+  link.download = shareFile.name;
+  link.click();
+});
+$("shareClose").addEventListener("click", () => $("share").close());
+$("statsClose").addEventListener("click", () => $("stats").close());
 
 /* ----- KẾT NỐI FIREBASE ----- */
 async function start() {
@@ -637,12 +1135,58 @@ async function start() {
   const db = getDatabase(initializeApp(firebaseConfig));
   const roundsRef = ref(db, "rounds");
 
-  async function deleteRound(round, no) {
-    const detail = players.flatMap((p, i) => round.scores[i] === null ? [] : `${p.name} ${signed(round.scores[i])}`).join(", ");
-    if (!await ask({ title: `Xoá ván ${no}?`, text: round.time ? `${detail}. Nhập lúc ${clock(round.time)}, ${dayFormat.format(round.time)}.` : detail, ok: "Xoá ván", need: "password" })) return;
-    remove(ref(db, "rounds/" + round.key))
-      .then(() => toast(`Đã xoá ván ${no}`))
-      .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+  /* Bấm số ván: sửa điểm hoặc xoá ván, cả hai đều cần mật khẩu admin */
+  function openRound(round, no) {
+    const seatsIn = [0, 1, 2, 3].filter(i => round.scores[i] !== null);
+    const inputs = seatsIn.map(i => {
+      const field = el("div", "field");
+      const label = el("label", "", players[i].name);
+      const { box, sign, input } = scoreBox();
+      label.htmlFor = input.id = `edit${i + 1}`;
+      sign.setAttribute("aria-label", `Đổi dấu điểm của ${players[i].name}`);
+      input.value = String(round.scores[i]);
+      field.append(label, box);
+      $("roundFields").append(field);
+      return input;
+    });
+    $("roundFields").replaceChildren(...inputs.map(input => input.closest(".field")));
+    $("roundTitle").textContent = `Ván ${no}`;
+    $("roundWhen").textContent = round.time ? `Nhập lúc ${clock(round.time)}, ${dayFormat.format(round.time)}.` : "";
+    $("roundPwd").value = "";
+    const fail = message => { $("roundErr").textContent = message; $("roundErr").hidden = !message; };
+    const passwordOk = () => {
+      if ($("roundPwd").value === ADMIN_PASSWORD) return true;
+      fail("Nhập đúng mật khẩu admin để sửa hoặc xoá.");
+      $("roundPwd").focus();
+      return false;
+    };
+    fail("");
+    $("roundForm").onsubmit = e => {
+      e.preventDefault();
+      const scores = inputs.map(input => parseScore(input.value));
+      const bad = scores.indexOf(null);
+      if (bad >= 0) {
+        fail(`Điểm của ${players[seatsIn[bad]].name} chưa đúng, ví dụ: 5 hoặc -5.`);
+        return inputs[bad].focus();
+      }
+      if (!passwordOk()) return;
+      $("roundDlg").close();
+      const changes = {};
+      seatsIn.forEach((seat, k) => { changes[`v${seat + 1}`] = scores[k]; });
+      update(ref(db, "rounds/" + round.key), changes)
+        .then(() => toast(`Đã sửa ván ${no}`))
+        .catch(err => { console.error(err); toast("Không sửa được, kiểm tra mạng hoặc quyền."); });
+    };
+    $("roundDelete").onclick = () => {
+      if (!passwordOk()) return;
+      $("roundDlg").close();
+      remove(ref(db, "rounds/" + round.key))
+        .then(() => toast(`Đã xoá ván ${no}`))
+        .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+    };
+    $("roundCancel").onclick = () => $("roundDlg").close();
+    $("roundDlg").showModal();
+    inputs[0]?.focus();
   }
 
   function setAdmin(value) {
@@ -774,8 +1318,19 @@ async function start() {
     document.activeElement?.blur();
     const round = { time: Date.now() };
     seats.forEach((seat, i) => { round[`v${seat + 1}`] = scores[i]; }); // chỉ ghi người đang chơi
-    push(roundsRef, round)
-      .then(() => toast("Đã ghi điểm"))
+    const added = push(roundsRef, round);
+    // Nhập nhầm thì bấm "Hoàn tác" trong 10 giây: xoá ván đó và trả số về ô nhập để sửa.
+    const undo = () => {
+      synth?.cancel();
+      remove(ref(db, "rounds/" + added.key))
+        .then(() => {
+          if (inputs.every(i => i.value === "")) inputs.forEach((input, i) => { input.value = raw[i]; });
+          toast("Đã hoàn tác, sửa lại rồi bấm Thêm.");
+        })
+        .catch(err => { console.error(err); toast("Không hoàn tác được, kiểm tra mạng."); });
+    };
+    added
+      .then(() => toast("Đã ghi điểm", { label: "Hoàn tác", run: undo }))
       .catch(err => {
         console.error(err);
         if (inputs.every(i => i.value === "")) inputs.forEach((input, i) => { input.value = raw[i]; });
@@ -783,17 +1338,44 @@ async function start() {
       });
   });
 
+  /* Kết thúc buổi: lưu kết quả và các ván vào lịch sử, rồi xoá bảng để chơi buổi mới (ghi cùng một lần) */
   $("resetAll").addEventListener("click", async () => {
     const ok = await ask({
-      title: `Xoá hết ${knownKeys.size} ván?`,
-      text: "Điểm của mọi người về 0 và không lấy lại được. Tên và ảnh vẫn giữ.",
-      ok: "Xoá hết",
+      title: "Kết thúc buổi chơi?",
+      text: `Kết quả ${knownKeys.size} ván sẽ được lưu vào "Thống kê", rồi bảng điểm về 0 để chơi buổi mới. Tên và ảnh vẫn giữ.`,
+      ok: "Kết thúc buổi",
       need: "password"
     });
     if (!ok) return;
-    remove(roundsRef)
-      .then(() => toast("Đã xoá, bắt đầu lại từ đầu"))
-      .catch(err => { console.error(err); toast("Không xoá được, kiểm tra mạng hoặc quyền."); });
+    const { chrono, stats } = current;
+    const key = push(ref(db, "sessions")).key;
+    const summary = {
+      start: chrono[0]?.time || Date.now(),
+      end: Date.now(),
+      count: chrono.length,
+      players: [0, 1, 2, 3].filter(i => stats.seat[i].played.length).map(i => {
+        const s = stats.seat[i];
+        return { name: players[i].name, total: s.total, u: s.u + s.uDen, uDen: s.uDen, pays: s.pays };
+      })
+    };
+    update(ref(db), { rounds: null, [`sessions/${key}`]: summary, [`sessionRounds/${key}`]: roundsVal })
+      .then(() => toast("Đã lưu buổi chơi, bắt đầu buổi mới"))
+      .catch(err => { console.error(err); toast("Không lưu được, kiểm tra mạng hoặc quyền."); });
+  });
+
+  $("openStats").addEventListener("click", async () => {
+    $("stats").showModal();
+    drawChart($("chart"), current.chrono, current.stats);
+    renderRecords(current.stats);
+    $("sessionList").replaceChildren();
+    $("monthNote").textContent = "Đang tải…";
+    try {
+      const snap = await get(query(ref(db, "sessions"), limitToLast(60)));
+      renderSessions(Object.values(snap.val() || {}));
+    } catch (err) {
+      console.error(err);
+      $("monthNote").textContent = "Không tải được các buổi trước, kiểm tra mạng rồi mở lại.";
+    }
   });
 
   // Chờ có cả danh sách người chơi lẫn điểm rồi mới vẽ, để không nháy tên và ảnh mặc định.
@@ -805,7 +1387,7 @@ async function start() {
     $("login").hidden = isAdmin;
     renderVoice();
     if (roundsVal === undefined) return;
-    render(roundsVal, deleteRound);
+    render(roundsVal, openRound);
     $("addScore").disabled = false;
   }
   onValue(ref(db, "settings"), snap => {
